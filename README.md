@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/banner.jpg" width="100%" alt="天气图鉴 WeatherAtlas">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/banner.jpg" width="100%" alt="天气图鉴 WeatherAtlas">
 
   <br>
 
@@ -34,12 +34,12 @@
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/qr-download.png" width="150" alt="APK 下载二维码"></a><br>
+  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/qr-download.png" width="150" alt="APK 下载二维码"></a><br>
   <b><a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk">⬇️ 下载安装包 WeatherAtlas-V4.1.1.apk</a></b><br>
   <sub>v4.1.1 · versionCode 46 · 20.5 MB · Android 8.0+ 覆盖安装</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://xqe-bkflda.github.io/weatheratlas/"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/qr-demo.png" width="150" alt="在线演示二维码"></a><br>
+  <a href="https://xqe-bkflda.github.io/weatheratlas/"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/qr-demo.png" width="150" alt="在线演示二维码"></a><br>
   <b><a href="https://xqe-bkflda.github.io/weatheratlas/">🌐 手机扫码打开在线演示站</a></b><br>
   <sub>无需下载 App，浏览器直接看 6 个导出大屏</sub>
 </td>
@@ -57,36 +57,36 @@ App 导出的 HTML 全部是**零外部依赖的自包含文件**（图片内嵌
 <table>
 <tr>
   <td width="50%">
-    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/national-map.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/national-map.jpg" width="100%"></a>
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/national-map.html"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/covers/national-map.jpg" width="100%"></a>
     <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/national-map.html">🗺️ 全国天气地图</a></b>
     <br><sub>气温 / 降水 / 湿度 / 气压 / 能见度 / AQI / 阵风 / 露点 / 体感 / 台风图层切换，点选区县看详情，底部回放历史天气。</sub>
   </td>
   <td width="50%">
-    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/satellite-player.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/satellite.jpg" width="100%"></a>
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/satellite-player.html"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/covers/satellite.jpg" width="100%"></a>
     <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/satellite-player.html">🛰️ 卫星云图逐帧回放</a></b>
     <br><sub>144 帧缓存云图连续播放，0.5x–4x 倍速、进度条拖动、缩略时间轴、全屏与缩放。</sub>
   </td>
 </tr>
 <tr>
   <td width="50%">
-    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/wind-field.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/wind.jpg" width="100%"></a>
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/wind-field.html"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/covers/wind.jpg" width="100%"></a>
     <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/wind-field.html">💨 全国风场图</a></b>
     <br><sub>72×44 网格 IDW 反距离插值 + 粒子流线动画，风速热力、风向箭头叠加层与风场概览面板。</sub>
   </td>
   <td width="50%">
-    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/temperature-layer.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/temp.jpg" width="100%"></a>
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/temperature-layer.html"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/covers/temp.jpg" width="100%"></a>
     <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/temperature-layer.html">🌡️ 全国气温图</a></b>
     <br><sub>2883 区县实时 Canvas 渲染，颜色分级、省名标注、搜索区县快速定位与悬停详情。</sub>
   </td>
 </tr>
 <tr>
   <td width="50%">
-    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/typhoon-2026.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/typhoon.jpg" width="100%"></a>
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/typhoon-2026.html"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/covers/typhoon.jpg" width="100%"></a>
     <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/typhoon-2026.html">🌀 2026 年台风路径动态</a></b>
     <br><sub>32 个台风全档案，按日活跃 / 全年总览 / 单选追踪，强度等级分色、预报虚线、逐帧与倍速播放。</sub>
   </td>
   <td width="50%">
-    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/ranking-national.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/ranking.jpg" width="100%"></a>
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/ranking-national.html"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/covers/ranking.jpg" width="100%"></a>
     <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/ranking-national.html">🏆 全国排行榜导出</a></b>
     <br><sub>全国 2883 区县实测数据静态排行快照：最热、最冷、风最大等指标 Top 10。</sub>
   </td>
@@ -98,16 +98,16 @@ App 导出的 HTML 全部是**零外部依赖的自包含文件**（图片内嵌
 ## 📱 界面一览
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/weather-home.jpg" width="19%" alt="天气首页">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/map-temp.jpg" width="19%" alt="全国气温">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/map-cloud.jpg" width="19%" alt="云图回放">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/map-wind.jpg" width="19%" alt="风场图">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/typhoon-map.jpg" width="19%" alt="台风路径">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/weather-home.jpg" width="19%" alt="天气首页">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/map-temp.jpg" width="19%" alt="全国气温">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/map-cloud.jpg" width="19%" alt="云图回放">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/map-wind.jpg" width="19%" alt="风场图">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/typhoon-map.jpg" width="19%" alt="台风路径">
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/atlas-locate.jpg" width="19%" alt="天气图鉴反推">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/locate-picker.jpg" width="19%" alt="位置选择">
-  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/ranking.jpg" width="19%" alt="全国排行">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/atlas-locate.jpg" width="19%" alt="天气图鉴反推">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/locate-picker.jpg" width="19%" alt="位置选择">
+  <img src="https://xqe-bkflda.github.io/weatheratlas/docs/screenshots/ranking.jpg" width="19%" alt="全国排行">
 </p>
 
 ## 🧩 核心功能
