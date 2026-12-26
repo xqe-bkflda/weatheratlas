@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天气图鉴 WeatherAtlas · 在线演示</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #0a1222; color: #e6f1ff; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 40px 20px 64px; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(90,200,250,.12); color: #5ac8fa; font-size: 12px; margin-bottom: 12px; }
+  h1 { margin: 0 0 10px; font-size: 32px; }
+  .sub { color: #8ea3bf; margin: 0 0 28px; line-height: 1.6; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 32px; }
+  .btn { text-decoration: none; color: #06131f; background: #5ac8fa; padding: 11px 18px; border-radius: 12px; font-weight: 700; font-size: 14px; }
+  .btn.ghost { background: #162338; color: #5ac8fa; border: 1px solid rgba(90,200,250,.25); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+  .card { background: #101b30; border: 1px solid rgba(90,200,250,.12); border-radius: 18px; padding: 20px; text-decoration: none; color: inherit; transition: transform .15s, border-color .15s; }
+  .card:hover { transform: translateY(-2px); border-color: #5ac8fa; }
+  .card h2 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: #8ea3bf; font-size: 13px; line-height: 1.6; }
+  .go { display: inline-block; margin-top: 14px; color: #5ac8fa; font-size: 13px; }
+  .foot { margin-top: 36px; color: #647791; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="badge">WEATHER ATLAS · v4.1.1</div>
+  <h1>天气图鉴</h1>
+  <p class="sub">覆盖 34 个省级行政区、2883 个区县。以下是 App 导出的自包含离线 HTML 演示页，点开即看，无需联网加载外部脚本或图片。</p>
+  <div class="actions">
+    <a class="btn" href="https://github.com/xqe-bkflda/weatheratlas/releases/latest">下载最新 APK</a>
+    <a class="btn ghost" href="https://github.com/xqe-bkflda/weatheratlas">GitHub 源码</a>
+    <a class="btn ghost" href="https://github.com/xqe-bkflda/weatheratlas/releases">素材包（云图 258 张原图）</a>
+  </div>
+  <div class="grid">
+    <a class="card" href="demos/national-map.html"><h2>🗺️ 全国天气地图</h2><p>多指标图层切换、区县检索、点选查看详情、台风路径与年份切换。</p><span class="go">打开演示 →</span></a>
+    <a class="card" href="demos/satellite-player.html"><h2>🛰️ 卫星云图逐帧回放</h2><p>144 帧缓存云图连播，0.5x–4x 倍速、进度拖动、缩放与全屏。</p><span class="go">打开演示 →</span></a>
+    <a class="card" href="demos/temperature-layer.html"><h2>🌡️ 全国气温图</h2><p>2883 区县 Canvas 气温分布，支持区县搜索与缩放查看。</p><span class="go">打开演示 →</span></a>
+    <a class="card" href="demos/wind-field.html"><h2>💨 全国风场图</h2><p>IDW 插值流线粒子动画，多时次切换与缩放平移。</p><span class="go">打开演示 →</span></a>
+    <a class="card" href="demos/typhoon-2026.html"><h2>🌀 2026 年台风轨迹</h2><p>台风清单、强度分色轨迹、风圈与预报线、逐时回放。</p><span class="go">打开演示 →</span></a>
+    <a class="card" href="demos/ranking-national.html"><h2>🏆 全国排行榜导出</h2><p>全国 2883 区县实测榜单：最热、最冷等指标 Top 10。</p><span class="go">打开演示 →</span></a>
+  </div>
+  <p class="foot">演示页为导出时刻的数据快照；实时天气、预警推送与天气图鉴反推请安装 App 使用。</p>
+</div>
+</body>
+</html>
