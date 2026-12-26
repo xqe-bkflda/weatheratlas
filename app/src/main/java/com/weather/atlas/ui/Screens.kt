@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * 「预报提示」候选项，在本文件内扩展。
@@ -64,6 +65,10 @@ data class AtlasState(
     val t: String = "",
     val at: String = "",
     val pm: String = "",
+    val aqi: String = "",
+    val uv: String = "",
+    val vis: String = "",
+    val air: String? = null,
     val lo: String = "",
     val hi: String = "",
     val family: String? = null,
@@ -114,6 +119,10 @@ fun AtlasState.toQuery(): MatchQuery = MatchQuery(
     t = t.toDoubleOrNull(),
     at = at.toDoubleOrNull(),
     pm = pm.toDoubleOrNull(),
+    aqi = aqi.toDoubleOrNull(),
+    uv = uv.toDoubleOrNull(),
+    vis = vis.toDoubleOrNull(),
+    air = air,
     lo = lo.toDoubleOrNull(),
     hi = hi.toDoubleOrNull(),
     family = family,
@@ -249,7 +258,7 @@ fun LocateScreen(
             Column(Modifier.weight(1f)) {
                 Text("天气图鉴", color = AtlasColors.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(2.dp))
-                Text("用一张天气截图，反推它拍在哪儿 · 实时数据", color = AtlasColors.textDim, fontSize = 13.sp)
+                Text("用一张天气截图，反推它拍在哪儿", color = AtlasColors.textDim, fontSize = 13.sp)
             }
             IconButton(onClick = { showHelp = true }) {
                 Text("?", color = AtlasColors.textDim, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -263,13 +272,34 @@ fun LocateScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NumField("当前气温", state.t, { update(state.copy(t = it)) }, "°C", Modifier.weight(1f))
                 NumField("体感", state.at, { update(state.copy(at = it)) }, "°C", Modifier.weight(1f))
-                NumField("PM2.5", state.pm, { update(state.copy(pm = it)) }, "", Modifier.weight(1f))
+                NumField("AQI", state.aqi, { update(state.copy(aqi = it)) }, "", Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NumField("今日最低", state.lo, { update(state.copy(lo = it)) }, "°C", Modifier.weight(1f))
                 NumField("今日最高", state.hi, { update(state.copy(hi = it)) }, "°C", Modifier.weight(1f))
+                NumField("PM2.5", state.pm, { update(state.copy(pm = it)) }, "辅助", Modifier.weight(1f))
             }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumField("紫外线", state.uv, { update(state.copy(uv = it)) }, "指数", Modifier.weight(1f))
+                NumField("能见度", state.vis, { update(state.copy(vis = it)) }, "km", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("空气质量", color = AtlasColors.textDim, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                airLevelOptions.forEach { lv ->
+                    Pill(lv, state.air == lv, {
+                        update(state.copy(air = if (state.air == lv) null else lv))
+                    })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("温度按向下取整匹配（填 6 匹配 6.0~6.99°）；AQI/PM2.5 厂商算法有差异，仅作辅助", color = AtlasColors.textDim, fontSize = 11.sp, lineHeight = 16.sp)
             Spacer(Modifier.height(14.dp))
             Text("天气", color = AtlasColors.textDim, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
@@ -399,32 +429,49 @@ fun LocateScreen(
 private fun HelpDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("打分规则与说明", color = AtlasColors.text, fontWeight = FontWeight.Bold) },
+        title = { Text("天气图鉴 · 匹配规则说明", color = AtlasColors.text, fontWeight = FontWeight.Bold) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("一、三个现实因素（本规则的出发点）", color = AtlasColors.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "1. PM2.5 和 AQI 是各手机厂商自己换算的（模型、站点、时次都不同），同一位置两台手机 PM2.5 差 8、AQI 差十几都很正常——所以它们只做「辅助参考」，绝不当成硬性区分依据。\n" +
+                            "2. 大部分手机天气 App 的温度不显示小数点，而且是向下取整（实际 6.9° 显示 6°，实际 -3.2° 显示 -4°）——所以填整数 6 时，本地 6.0~6.99° 直接算 0 误差。\n" +
+                            "3. 有的 App 显示 AQI，有的显示 PM2.5——现在两个都能填，填哪个算哪个；两个都填也可以。",
+                    color = AtlasColors.text, fontSize = 12.sp, lineHeight = 19.sp
+                )
+
+                Text("二、相似度怎么算", color = AtlasColors.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "每个填写项单独算一个 0~100% 吻合度，再按权重加权平均（不再是 100 分往下扣光）。权重如下：",
+                    color = AtlasColors.text, fontSize = 12.sp, lineHeight = 19.sp
+                )
+
                 val rules = listOf(
-                    "气温：每差 1°C 扣 8 分（1~3°C 差异属正常，不重罚）",
-                    "体感：每差 1°C 扣 6 分",
-                    "PM2.5：每差 1 扣 0.8 分（上限 20）",
-                    "天气大类不符：扣 16 分",
-                    "今日最低/最高：每差 1°C 扣 3 分",
-                    "湿度较高：RH≥85% 加 4 分，<75% 扣 10 分",
-                    "预警提示：命中加 20 分，未命中扣 50 分",
+                    "预警（权重 1.8）：种类相同且颜色同级 100%；颜色差 1 级 70%、差 2 级 40%、差 3 级以上 20%。未查到该县预警保留 15% 基础分（预警常发在市/省一级，不一票否决）。",
+                    "天气大类（权重 1.5）：完全一致 100%；晴/多云/阴算相近（25%~60%）；雨夹雪与雨/雪互有交叉（45%~55%）。",
+                    "当前气温（权重 1.35）：按向下取整区间匹配，填整数 6 时本地 6.0~6.99° 距离为 0；区间外还有 0.6° 容差，超出后平缓衰减到 11° 记 0%。若你填带小数点的值（如 6.5），则按精确差值匹配。",
+                    "今日最低 / 今日最高（各权重 0.9）：与当前气温一样按向下取整区间匹配，并额外给 0.6° 容差。",
+                    "体感（权重 1.0）：向下取整区间 + 1° 容差内满分，之后到 14° 线性下降。",
+                    "AQI（权重 0.5，辅助参考）：考虑厂商计算差，差 ≤15 直接算满分，15~120 之间缓慢衰减。",
+                    "PM2.5（权重 0.3，最低辅助权重）：考虑同地两台手机差 8 的情况，差 ≤10 直接满分（「厂商算法误差内」），10~85 之间缓慢衰减，绝不让 PM2.5 把小气温/天气差异的正确结果挤下去。",
+                    "紫外线（权重 0.7）：手机显示指数（0~11+），不同数据源差 1~2 很常见；差 ≤1 直接满分，1~6 之间线性衰减。",
+                    "能见度（权重 0.6）：按 km 填（如 18km 填 18）；差 ≤2km 直接满分，2~20km 之间线性衰减。",
+                    "空气质量等级（权重 0.6）：按国标 AQI 分档（优 ≤50 / 良 ≤100 / 轻度 ≤150 / 中度 ≤200 / 重度 ≤300 / 严重 >300）；相邻档给 55%，隔一档 25%。",
                 )
                 rules.forEach { r ->
-                    Row(Modifier.padding(vertical = 3.dp)) {
+                    Row {
                         Text("·", color = AtlasColors.accent, fontSize = 13.sp)
                         Spacer(Modifier.width(6.dp))
-                        Text(r, color = AtlasColors.text, fontSize = 13.sp)
+                        Text(r, color = AtlasColors.text, fontSize = 12.sp, lineHeight = 19.sp)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text("说明", color = AtlasColors.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(Modifier.height(4.dp))
+
+                Text("三、缺数据与预报提示", color = AtlasColors.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "数据来自公开气象接口的实时值，各平台观测时次和站点不同会有小幅差异；" +
-                            "所以这是「最像的候选排序」，不是唯一答案。字段填得越多，排序越准。",
-                    color = AtlasColors.textDim, fontSize = 13.sp, lineHeight = 20.sp
+                    "· 缺数据：该县没拉到某项数据时，只按一半权重计低分并标注「本地缺」，不直接淘汰。\n" +
+                            "· 预报提示：选了「雨渐停 / 转雪」等会真实拉取逐小时预报验证，吻合才保留；填了实况时最终分 = 实况相似度×65% + 预报吻合度×35%。\n" +
+                            "· 填法建议：优先填「当前气温 + 天气 + 今日最高/最低」，AQI/PM2.5 看截图上有什么顺手填一个即可，不用纠结两位数的差。",
+                    color = AtlasColors.text, fontSize = 12.sp, lineHeight = 19.sp
                 )
             }
         },
@@ -630,6 +677,36 @@ fun DetailScreen(r: MatchResult, onBack: () -> Unit, preciseLat: Double? = null,
             }
         }
 
+        // 近 3 天历史天气（昨天/前天/大前天，带图标）
+        if (live.history.isNotEmpty()) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionHeader("近 ${live.history.size} 天", "历史天气 · 仅供参考")
+                Spacer(Modifier.height(10.dp))
+                live.history.forEachIndexed { i, d ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (i == live.history.size - 1) "昨天" else d.date,
+                            color = AtlasColors.text, fontSize = 12.sp,
+                            modifier = Modifier.width(72.dp)
+                        )
+                        WeatherIcon(text = d.dayText, size = 24.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(d.dayText, color = AtlasColors.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "${d.low?.let { fmt(it) } ?: "--"}° ~ ${d.high?.let { fmt(it) } ?: "--"}°",
+                            color = AtlasColors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (i < live.history.size - 1) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(AtlasColors.outline.copy(alpha = 0.3f)))
+                    }
+                }
+            }
+        }
+
         // 未来 15 天天气卡片
         if (live.daily.isNotEmpty()) {
             GlassCard(Modifier.fillMaxWidth()) {
@@ -647,6 +724,8 @@ fun DetailScreen(r: MatchResult, onBack: () -> Unit, preciseLat: Double? = null,
                             color = AtlasColors.text, fontSize = 12.sp,
                             modifier = Modifier.width(72.dp)
                         )
+                        WeatherIcon(text = d.dayText, size = 24.dp)
+                        Spacer(Modifier.width(6.dp))
                         Column(Modifier.weight(1f)) {
                             Text("${d.dayText} → ${d.nightText}", color = AtlasColors.text, fontSize = 12.sp)
                             if (d.pop != null) {
@@ -665,22 +744,19 @@ fun DetailScreen(r: MatchResult, onBack: () -> Unit, preciseLat: Double? = null,
             }
         }
 
-        // 匹配依据：只有真正参与打分的理由才显示；没有理由时整张卡片隐藏
-        if (r.reasons.isNotEmpty()) GlassCard(Modifier.fillMaxWidth()) {
-            SectionHeader("匹配依据")
+        if (r.reasons.isNotEmpty() || r.flags.isNotEmpty()) GlassCard(Modifier.fillMaxWidth()) {
+            SectionHeader("匹配依据", "相似度 ${r.score.roundToInt()} · 吻合 ${r.matchedCount}/${r.judgedCount} 项")
             Spacer(Modifier.height(10.dp))
-            run {
-                r.reasons.forEach { line ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(AtlasColors.accent))
-                        Spacer(Modifier.width(8.dp))
-                        Text(line, color = AtlasColors.text, fontSize = 13.sp)
-                    }
+            r.reasons.forEach { line ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(AtlasColors.accent))
+                    Spacer(Modifier.width(8.dp))
+                    Text(line, color = AtlasColors.text, fontSize = 13.sp)
                 }
             }
             if (r.flags.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text("存疑：" + r.flags.joinToString("、"), color = AtlasColors.warn, fontSize = 12.sp)
+                Text(r.flags.joinToString("；"), color = AtlasColors.warn, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
         Spacer(Modifier.height(24.dp))

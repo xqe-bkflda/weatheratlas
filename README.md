@@ -3,7 +3,7 @@
 
   <br>
 
-  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/latest"><img src="https://img.shields.io/badge/下载最新版-4.1.1-5AC8FA?style=for-the-badge&logo=android&logoColor=white" alt="下载最新版"></a>
+  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/latest"><img src="https://img.shields.io/badge/下载最新版-4.1.5-5AC8FA?style=for-the-badge&logo=android&logoColor=white" alt="下载最新版"></a>
   <a href="https://xqe-bkflda.github.io/weatheratlas/"><img src="https://img.shields.io/badge/在线演示-GitHub%20Pages-7EE0C3?style=for-the-badge&logo=googlechrome&logoColor=white" alt="在线演示"></a>
   <a href="https://github.com/xqe-bkflda/weatheratlas/releases"><img src="https://img.shields.io/badge/云图原图包-258%20张-FFB86C?style=for-the-badge&logo=files&logoColor=white" alt="云图原图包"></a>
 
@@ -34,9 +34,9 @@
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/qr-download.png" width="150" alt="APK 下载二维码"></a><br>
-  <b><a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk">⬇️ 下载安装包 WeatherAtlas-V4.1.1.apk</a></b><br>
-  <sub>v4.1.1 · versionCode 46 · 20.5 MB · Android 8.0+ 覆盖安装</sub>
+  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.5/WeatherAtlas-V4.1.5.apk"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/qr-download.png" width="150" alt="APK 下载二维码"></a><br>
+  <b><a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.5/WeatherAtlas-V4.1.5.apk">⬇️ 下载安装包 WeatherAtlas-V4.1.5.apk</a></b><br>
+  <sub>v4.1.5 · versionCode 50 · 19 MB · Android 8.0+ 覆盖安装</sub>
 </td>
 <td width="50%" align="center">
   <a href="https://xqe-bkflda.github.io/weatheratlas/"><img src="https://xqe-bkflda.github.io/weatheratlas/docs/qr-demo.png" width="150" alt="在线演示二维码"></a><br>

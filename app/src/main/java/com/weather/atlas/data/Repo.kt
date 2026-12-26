@@ -109,6 +109,7 @@ data class DetailLive(
     val lo: Double? = null,            // 今日最低 °C
     val pm: Double? = null,            // PM2.5 μg/m³
     val p24: Double? = null,           // 24 小时降水 mm
+    val history: List<DayPoint> = emptyList(), // 近 3 天历史天气（Open-Meteo past_days）
     val loading: Boolean = false,
 )
 
@@ -129,6 +130,7 @@ data class DayPoint(
     val dayText: String,
     val nightText: String,
     val pop: Int? = null,
+    val codeDay: Int? = null,
 )
 
 data class LifeIndex(val name: String, val hint: String, val desc: String)
@@ -274,7 +276,8 @@ object Repo {
                 windScale = j.optString("windScale").takeIf { it.isNotBlank() && it != "null" },
                 wText = j.optString("wText").takeIf { it.isNotBlank() && it != "null" },
                 lo = j.optDoubleOrNull("lo"), hi = j.optDoubleOrNull("hi"),
-                pm = j.optDoubleOrNull("pm"), p = j.optDoubleOrNull("p"), p24 = j.optDoubleOrNull("p24"),
+                pm = j.optDoubleOrNull("pm"), aqi = j.optIntOrNull("aqi"),
+                p = j.optDoubleOrNull("p"), p24 = j.optDoubleOrNull("p24"),
                 cloud = j.optIntOrNull("cloud"), pressure = j.optDoubleOrNull("pressure"),
                 vis = j.optDoubleOrNull("vis"), uv = j.optDoubleOrNull("uv"),
                 gust = j.optDoubleOrNull("gust"), dew = j.optDoubleOrNull("dew"),
@@ -301,7 +304,8 @@ object Repo {
                 put("windDir", c.windDir ?: JSONObject.NULL); put("windScale", c.windScale ?: JSONObject.NULL)
                 put("wText", c.wText ?: JSONObject.NULL)
                 put("lo", c.lo ?: JSONObject.NULL); put("hi", c.hi ?: JSONObject.NULL)
-                put("pm", c.pm ?: JSONObject.NULL); put("p", c.p ?: JSONObject.NULL); put("p24", c.p24 ?: JSONObject.NULL)
+                put("pm", c.pm ?: JSONObject.NULL); put("aqi", c.aqi ?: JSONObject.NULL)
+                put("p", c.p ?: JSONObject.NULL); put("p24", c.p24 ?: JSONObject.NULL)
                 put("cloud", c.cloud ?: JSONObject.NULL); put("pressure", c.pressure ?: JSONObject.NULL)
                 put("vis", c.vis ?: JSONObject.NULL); put("uv", c.uv ?: JSONObject.NULL)
                 put("gust", c.gust ?: JSONObject.NULL); put("dew", c.dew ?: JSONObject.NULL)
@@ -816,6 +820,7 @@ object Repo {
                 wText = sk?.weather?.takeIf { it.isNotBlank() } ?: info?.dayText?.takeIf { it.isNotBlank() }
                     ?: wmoText(om?.code) ?: c.wText,
                 pm = sk?.pm ?: c.pm,
+                aqi = sk?.aqi ?: c.aqi,
                 p24 = sk?.rain24h ?: c.p24,
                 cloud = om?.cloud ?: c.cloud,
                 pressure = sk?.pressure ?: om?.pressure ?: c.pressure,
@@ -961,6 +966,7 @@ object Repo {
                     windScale = sk.windScale,
                     wText = sk.weather ?: out.wText,
                     pm = sk.pm,
+                    aqi = sk.aqi ?: out.aqi,
                     p = sk.rain,
                     p24 = sk.rain24h,
                     source = "sk",
@@ -1007,7 +1013,7 @@ object Repo {
 
     data class Sk(val temp: Double?, val rh: Int?, val ws: Double?, val windDir: String?, val windScale: String?,
                   val weather: String?, val pm: Double?, val rain: Double?, val rain24h: Double?, val time: String?,
-                  val pressure: Double? = null, val vis: Double? = null)
+                  val pressure: Double? = null, val vis: Double? = null, val aqi: Int? = null)
 
     // ---------------------------------------------------------------- 小米天气网关（聚合多家源，一次拿全）
 
@@ -1295,6 +1301,9 @@ object Repo {
             windDir = xm.windDir ?: c.windDir,
             wText = xm.weatherText?.takeIf { it != "未知" } ?: c.wText,
             pm = xm.pm25 ?: c.pm,
+            aqi = xm.aqi ?: c.aqi,
+            vis = xm.visibility ?: c.vis,
+            uv = xm.uv?.toDouble() ?: c.uv,
             source = if (xm.temp != null || xm.weatherText?.let { it != "未知" } == true) "小米天气" else c.source,
             updated = nowHm(),
         )
@@ -1525,6 +1534,7 @@ object Repo {
         val rh = validPct(numOf(o.optString("SD")))
         val ws = validWind(numOf(o.optString("wse")))
         val pm = validPm(numOf(o.optString("aqi_pm25")))
+        val aqiVal = o.optString("aqi").toDoubleOrNull()?.takeIf { it in 0.0..500.0 }?.toInt()
         // sk_2d 的 wde 是纯 ASCII 英文方位（N/NE/E/SE/S/SW/W/NW），不受编码影响，优先用它；
         // 映射成中文供首页直接显示，方向语义与英文一致；wde 缺失或无法识别时才退回 WD。
         val wde = o.optString("wde").trim()
@@ -1545,6 +1555,7 @@ object Repo {
             // 明显落后当前时间 1 小时以上时改用当前时间，避免"18:42 刷新显示实况 13:45"。
             time = o.optString("time").takeIf { it.isNotBlank() && isFreshHour(it) }
                 ?: SimpleDateFormat("HH:mm", Locale.CHINA).format(Date()),
+            aqi = aqiVal,
         )
     }
 
@@ -1577,63 +1588,174 @@ object Repo {
     )
 
     /**
-     * 带“预报提示”的匹配：先用实况粗排，再对候选并发拉逐 3 小时预报做精排。
+     * 统一匹配入口（V2 加权相似度）：
+     * 1. 粗排用 Matcher.score 计算「实况加权相似度」（0..100），只保留至少有 1 项本地可对比数据的区县。
+     * 2. 若选了预报类提示（雨渐停、转雪、未来转晴等），对粗排靠前的候选并发拉取逐小时预报，
+     *    用 [forecastSim] 计算 0..1 的预报吻合度，与实况相似度按 65% : 35% 融合，预报明显不符的直接剔除。
+     * 3. 若只选了预报提示没填实况，则纯按预报吻合度排序并做全国均匀抽样，避免全是排名靠前的省份凑数。
      */
     suspend fun rankWithHints(q: MatchQuery, topN: Int = 50, onProgress: (Int, Int) -> Unit = { _, _ -> }): List<MatchResult> =
         withContext(Dispatchers.IO) {
-            val coarse = scoreAll(q)
+            // 紫外线只有 Open-Meteo 全量批量能覆盖全国：用户填了紫外线时才懒加载（30 分钟缓存），
+            // 避免每次刷新都串行请求几十批拖慢实况。
+            if (q.uv != null) {
+                val ctx = appContext
+                val cached = if (ctx != null) loadUvCache(ctx) else (0L to emptyMap())
+                val uvMap = if (ctx != null && cached.second.size >= counties.size * 8 / 10 &&
+                    System.currentTimeMillis() - cached.first < 30 * 60_000L) cached.second
+                else if (ctx != null) fetchUvAll(ctx, onProgress) else emptyMap()
+                if (uvMap.isNotEmpty()) {
+                    counties = counties.map { c -> uvMap[c.code]?.let { c.copy(uv = it) } ?: c }
+                }
+            }
+            val coarse = scoreAll(q).filter { it.judgedCount > 0 }
             val hint = q.hint
-            if (hint == null) return@withContext coarse.filter { it.score > 0.0 && (it.reasons.isNotEmpty() || it.flags.isNotEmpty()) }.take(topN)
-            // 纯预报提示没有实况可粗排：从全部候选里按地理间隔抽样，避免只看排在前面的北京区县
-            val pool = if (!Matcher.hasLiveCriteria(q) && hint in forecastHints) {
-                val all = coarse.filter { it.county.hasLive }
-                val step = (all.size / 120).coerceAtLeast(1)
-                all.filterIndexed { i, _ -> i % step == 0 }.take(120)
-            } else coarse.filter { it.score >= 20.0 }.take(80)
+            if (hint == null) {
+                return@withContext scoreAll(q)
+                    .filter { it.judgedCount > 0 }
+                    .take(topN)
+            }
+
+            if (hint == "wind") {
+                // wind 已在 Matcher.score 的实况风速项里打分
+                return@withContext coarse.take(topN)
+            }
+
+            val hasLive = Matcher.hasLiveCriteria(q)
+            val baseRanked = scoreAll(q)
+            val pool = if (!hasLive) {
+                // 纯预报提示：在全国（或所选省）按列表等间距抽样 150 个区县，覆盖全国各纬度带
+                val all = baseRanked.filter { it.county.t != null || it.county.ws != null || it.county.rh != null }
+                val src = if (all.size >= 30) all else baseRanked
+                val step = (src.size / 150.0).coerceAtLeast(1.0)
+                (0 until minOf(150, src.size)).map { src[(it * step).toInt().coerceIn(0, src.lastIndex)] }
+            } else {
+                baseRanked.filter { it.judgedCount > 0 }.take(110)
+            }
+
             val sem = Semaphore(16)
             val done = java.util.concurrent.atomic.AtomicInteger(0)
-            val adjusted = coroutineScope {
+            val forecastResults = coroutineScope {
                 pool.map { r ->
                     async(Dispatchers.IO) {
                         sem.withPermit {
                             val pts = hourlyFor(r.county)
-                            val (bonus, ok, flag) = evaluateHint(hint, r.county, pts)
+                            val f3 = forecastSim(hint, r.county, pts)
+                            val fsim = f3.first; val pass = f3.second; val note = f3.third
                             val d = done.incrementAndGet()
                             withContext(Dispatchers.Main) { onProgress(d, pool.size) }
-                            // 预报类提示：分数直接由真实逐小时预报吻合度决定（吻合 72~98，不吻合 6~45），
-                            // 让用户一眼看出「用真实预报打分」；wind 等实况提示沿用原扣分逻辑。
-                            val newScore = if (hint in forecastHints) {
-                                if (ok) {
-                                    (72.0 + bonus.coerceAtLeast(0.0) + ((r.score - 40.0) / 6.0).coerceIn(-6.0, 6.0))
-                                        .coerceIn(60.0, 98.0)
-                                } else {
-                                    (34.0 + bonus.coerceAtMost(0.0)).coerceIn(6.0, 45.0)
-                                }
-                            } else {
-                                (r.score + bonus).coerceIn(0.0, 100.0)
-                            }
-                            val reasons = r.reasons + if (ok) listOf("预报「${hintLabel(hint)}」吻合") else emptyList()
-                            val flags = r.flags + if (!ok) listOf("预报未吻合") else emptyList()
-                            r.copy(
-                                score = newScore,
-                                reasons = reasons,
-                                flags = flags,
-                            )
+                            Triple(r, fsim to pass to note, d)
                         }
                     }
-                }.awaitAll()
+                }.awaitAll().associate { it.first.county.code to Triple(it.first, it.second.first, it.second.second) }
             }
-            val merged = ArrayList<MatchResult>(coarse.size)
-            val adjMap = adjusted.associateBy { it.county.code }
-            for (r in coarse) {
-                val x = adjMap[r.county.code] ?: r
-                // 预报提示：只保留预报真正吻合的结果，不吻合的不再拿来凑数
-                if (hint in forecastHints && x.reasons.none { it.contains("吻合") }) continue
-                merged.add(x)
+
+            val out = ArrayList<MatchResult>()
+            for (r in pool) {
+                val pack = forecastResults[r.county.code] ?: continue
+                val base = pack.first
+                val fsim = pack.second.first; val pass = pack.second.second; val note = pack.third
+                if (!pass) continue
+                val fReason = "预报「${hintLabel(hint)}」吻合" + if (note.isNotBlank()) "（$note）" else ""
+                if (hasLive) {
+                    val mergedScore = (base.score * 0.65 + fsim * 100.0 * 0.35).coerceIn(0.0, 100.0)
+                    out.add(
+                        base.copy(
+                            score = mergedScore,
+                            reasons = listOf(fReason) + base.reasons,
+                            flags = base.flags,
+                        )
+                    )
+                } else {
+                    out.add(
+                        base.copy(
+                            score = (fsim * 100.0).coerceIn(0.0, 99.0),
+                            reasons = listOf(fReason),
+                            flags = base.missingFields.takeIf { it.isNotEmpty() }?.let { listOf("本地缺：${it.joinToString("、")}") } ?: emptyList(),
+                        )
+                    )
+                }
             }
-            merged.sortByDescending { it.score }
-            merged.take(topN)
+            out.sortByDescending { it.score }
+            out.take(topN)
         }
+
+    /** 预报吻合度：返回 Triple(吻合度0..1, 是否达到保留门槛, 简短数据依据)。 */
+    private fun forecastSim(hint: String, c: County, pts: List<HourPoint>): Triple<Double, Boolean, String> {
+        if (pts.isEmpty()) return Triple(0.0, false, "")
+        return when (hint) {
+            "rain_stop" -> {
+                val curRain = (c.p ?: 0.0) > 0.0 || c.family in listOf("rain", "snow", "sleet")
+                val nextDry = pts.firstOrNull()?.let { !hourWet(it) } == true
+                when {
+                    curRain && nextDry -> Triple(1.0, true, "当前有降水，下一时段转干")
+                    !curRain -> Triple(0.0, false, "当前无降水")
+                    else -> Triple(0.2, false, "下一时段仍有雨")
+                }
+            }
+            "rain_next" -> {
+                val wet = pts.take(2).count { hourWet(it) }
+                if (wet >= 1) Triple(0.75 + 0.25 * wet / 2.0, true, "未来 ${wet}/2 个时段有降水") else Triple(0.0, false, "")
+            }
+            "turn_snow" -> {
+                val snowNext = pts.take(3).any { familyOf(it.text) == "snow" }
+                val curSnow = c.family == "snow"
+                if (snowNext && !curSnow) Triple(1.0, true, "当前未下雪，未来有雪")
+                else if (snowNext && curSnow) Triple(0.75, true, "当前已下雪，未来持续")
+                else Triple(0.0, false, "")
+            }
+            "turn_sunny" -> {
+                val sun = pts.take(3).any { familyOf(it.text) == "sun" }
+                if (sun && c.family != "sun") Triple(1.0, true, "未来转晴")
+                else if (sun) Triple(0.65, true, "已是晴天，未来晴好")
+                else Triple(0.0, false, "")
+            }
+            "turn_sleet" -> {
+                val sleet = pts.take(3).any { familyOf(it.text) == "sleet" }
+                if (sleet) Triple(1.0, true, "未来有雨夹雪") else Triple(0.0, false, "")
+            }
+            "rain_last" -> {
+                val wet = pts.take(3).count { hourWet(it) }
+                if (wet >= 2) Triple(0.65 + 0.175 * (wet - 1), true, "未来 3 段有 $wet 段降水") else Triple(0.0, false, "")
+            }
+            "rain_up" -> {
+                val mid = (pts.size / 2).coerceAtLeast(1)
+                fun strength(h: HourPoint): Double = h.rain ?: ((h.pop ?: 0).toDouble() / 100.0) * 0.5
+                val early = pts.take(mid).sumOf { strength(it) }
+                val late = pts.drop(mid).sumOf { strength(it) }
+                if (late > early + 0.05 && late > 0.05) Triple(1.0, true, "后段降水强度高于前段") else Triple(0.0, false, "")
+            }
+            "rain_none" -> {
+                val anyRain = pts.any { hourWet(it) }
+                val curWet = (c.p ?: 0.0) > 0.05 || c.family in listOf("rain", "snow", "sleet")
+                if (!anyRain && !curWet) Triple(1.0, true, "当前与未来均无降水") else if (!anyRain) Triple(0.65, true, "当前有雨但未来转停") else Triple(0.0, false, "")
+            }
+            "temp_up" -> {
+                val a = pts.firstOrNull()?.temp; val b = pts.lastOrNull()?.temp
+                if (a != null && b != null) {
+                    val d = b - a
+                    when { d >= 2.0 -> Triple(1.0, true, "回升 ${fmt(d)}°"); d >= 0.8 -> Triple(0.75, true, "小幅回升 ${fmt(d)}°"); else -> Triple(0.0, false, "") }
+                } else Triple(0.0, false, "")
+            }
+            "temp_down" -> {
+                val a = pts.firstOrNull()?.temp; val b = pts.lastOrNull()?.temp
+                if (a != null && b != null) {
+                    val d = a - b
+                    when { d >= 2.0 -> Triple(1.0, true, "降温 ${fmt(d)}°"); d >= 0.8 -> Triple(0.75, true, "小幅降温 ${fmt(d)}°"); else -> Triple(0.0, false, "") }
+                } else Triple(0.0, false, "")
+            }
+            "wind_cold" -> {
+                val windy = (c.ws ?: 0.0) >= 20.0
+                val a = pts.firstOrNull()?.temp; val b = pts.lastOrNull()?.temp
+                val cool = a != null && b != null && a - b >= 1.0
+                if (windy && cool) Triple(1.0, true, "风大且降温") else Triple(0.0, false, "")
+            }
+            else -> {
+                val (bonus, ok, flag) = evaluateHint(hint, c, pts)
+                Triple(if (ok) 0.8 else 0.0, ok, flag ?: "")
+            }
+        }
+    }
 
     /** 某小时是否降水：优先真实 mm，其次降水概率 ≥50%，最后看天气文本。 */
     private fun hourWet(h: HourPoint): Boolean =
@@ -1732,6 +1854,9 @@ object Repo {
             updated = c.updated,
             source = c.source,
         )
+        // 近 3 天历史天气（Open-Meteo past_days，失败静默，不影响详情页）
+        val hist = history3d(useLat, useLon)
+        if (hist.isNotEmpty()) out = out.copy(history = hist)
         // 小米天气网关：一次拿全实况/逐小时/15 日/AQI/预警/指数
         val xm = xmWeather(useLat, useLon)
         if (xm != null) {
@@ -1754,6 +1879,7 @@ object Repo {
                     dayText = weatherCodeText(d.codeDay),
                     nightText = weatherCodeText(d.codeNight),
                     pop = d.pop,
+                    codeDay = d.codeDay,
                 )
             }
             // 分钟级降水：服务端成品文案（"XX公里外正在下雨" / "X小时后下雨" / "雨渐停"）
@@ -1875,6 +2001,60 @@ object Repo {
         out
     }
 
+    private val historyCache = ConcurrentHashMap<String, Pair<Long, List<DayPoint>>>()
+
+    /** 近 3 天历史天气：Open-Meteo forecast API past_days=3，30 分钟内存缓存，失败返回空。 */
+    private fun history3d(lat: Double, lon: Double): List<DayPoint> {
+        val key = "%.2f,%.2f".format(lat, lon)
+        val now = System.currentTimeMillis()
+        historyCache[key]?.let { (ts, list) ->
+            if (now - ts < 30 * 60_000L && list.isNotEmpty()) return list
+        }
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min&past_days=3&forecast_days=1&timezone=Asia%2FShanghai"
+        val txt = get(url, null, 8000) ?: return historyCache[key]?.second ?: emptyList()
+        return try {
+            val o = JSONObject(txt).optJSONObject("daily") ?: return emptyList()
+            val times = o.optJSONArray("time") ?: return emptyList()
+            val codes = o.optJSONArray("weather_code")
+            val highs = o.optJSONArray("temperature_2m_max")
+            val lows = o.optJSONArray("temperature_2m_min")
+            val out = ArrayList<DayPoint>()
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
+            for (i in 0 until times.length()) {
+                val d = times.optString(i)
+                if (d.isBlank() || d >= today) continue // 只要过去 3 天，不含今天
+                val code = codes?.optInt(i)
+                out.add(
+                    DayPoint(
+                        date = d,
+                        high = highs?.optDouble(i, Double.NaN)?.takeIf { !it.isNaN() },
+                        low = lows?.optDouble(i, Double.NaN)?.takeIf { !it.isNaN() },
+                        dayText = wmoText(code) ?: "未知",
+                        nightText = wmoText(code) ?: "未知",
+                        pop = null,
+                        codeDay = wmoToXmCode(code),
+                    )
+                )
+            }
+            if (out.isNotEmpty()) historyCache[key] = now to out
+            out
+        } catch (e: Exception) { emptyList() }
+    }
+
+    /** WMO 天气码 → 小米/中国天气网两位码（仅用于图标显示）。 */
+    private fun wmoToXmCode(code: Int?): Int? = when (code) {
+        0 -> 0; 1 -> 1; 2 -> 1; 3 -> 2
+        45, 48 -> 18
+        51, 53, 55 -> 7; 56, 57 -> 19
+        61 -> 7; 63 -> 8; 65 -> 9; 66, 67 -> 19
+        71 -> 14; 73 -> 15; 75 -> 16; 77 -> 14
+        80 -> 3; 81 -> 8; 82 -> 10
+        85 -> 13; 86 -> 16
+        95 -> 4; 96, 99 -> 5
+        else -> null
+    }
+
     private fun parseFc(s: String?): List<DayPoint> {
         val fc = parseJsVar(s, "fc") ?: return emptyList()
         val arr = fc.optJSONArray("f") ?: return emptyList()
@@ -1888,6 +2068,7 @@ object Repo {
                     low = o.optString("fd").toDoubleOrNull(),
                     dayText = weatherCodeText(o.optString("fa")),
                     nightText = weatherCodeText(o.optString("fb")),
+                    codeDay = o.optString("fa").toIntOrNull(),
                 )
             )
         }

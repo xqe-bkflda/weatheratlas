@@ -237,13 +237,15 @@ object BackgroundRefresh {
         return if (idx < 0) 12 else idx
     }
 
-    /** 早晚提醒：每天 7:00 发今天天气，19:00 发明天天气，同一时段只发一次；文案与小米天气一致。 */
+    private val dayNightLock = Any()
+
+    /** 早晚提醒：每天 7:00 后发今天天气，19:00 后发明天天气，同一时段只发一次；文案与小米天气一致。 */
     suspend fun checkAndNotifyDayNight(ctx: Context) {
         if (!Repo.dayNightNotifyOn(ctx) || !canNotify(ctx)) return
         val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val slot = when {
-            h in 6..10 -> "morning"
-            h in 18..22 -> "evening"
+            h in 7..10 -> "morning"
+            h in 19..22 -> "evening"
             else -> return
         }
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).format(java.util.Date())
@@ -278,8 +280,13 @@ object BackgroundRefresh {
         val windText = if (!windDir.isNullOrBlank() && lvl != null) "，${windDir}${lvl}级" else ""
         val text = "${place.name}，$cond，$tempText$aqiText$windText"
         val icon = weatherIconRes(day?.codeDay ?: xm?.weather ?: w?.weather?.let { 0 })
-        pushWeatherNotification(ctx, 2001, title, text, icon)
-        sp.edit().putString(key, today).apply()
+        // 先同步落盘再发通知：apply() 是异步写盘，MIUI 在 worker 结束后杀进程会把「已发送」标记弄丢，
+        // 下一个 30 分钟周期（恰好跨过 19:00）就会再发一遍；这里加锁 + commit() 彻底避免重复。
+        val first = synchronized(dayNightLock) {
+            if (sp.getString(key, "") == today) false
+            else { sp.edit().putString(key, today).commit(); true }
+        }
+        if (first) pushWeatherNotification(ctx, 2001, title, text, icon)
     }
 
     /** 异常天气提醒：只在暴雨/暴雪/沙尘暴等严重天气或橙色以上预警时推送，普通阴晴不打扰。 */
