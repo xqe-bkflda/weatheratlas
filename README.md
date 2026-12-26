@@ -1,148 +1,181 @@
-# 天气图鉴 WeatherAtlas
+<div align="center">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/banner.jpg" width="100%" alt="天气图鉴 WeatherAtlas">
 
-> 看清全国每一县的天，也能从一张天气截图反推它在哪。
-> Android 原生 · Kotlin + Jetpack Compose · 覆盖 **34 个省级行政区 / 2883 个区县**
+  <br>
 
-![Version](https://img.shields.io/badge/version-4.1.1-5AC8FA) ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B%20(minSdk%2026)-3DDC84) ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF) ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4)
+  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/latest"><img src="https://img.shields.io/badge/下载最新版-4.1.1-5AC8FA?style=for-the-badge&logo=android&logoColor=white" alt="下载最新版"></a>
+  <a href="https://xqe-bkflda.github.io/weatheratlas/"><img src="https://img.shields.io/badge/在线演示-GitHub%20Pages-7EE0C3?style=for-the-badge&logo=googlechrome&logoColor=white" alt="在线演示"></a>
+  <a href="https://github.com/xqe-bkflda/weatheratlas/releases"><img src="https://img.shields.io/badge/云图原图包-258%20张-FFB86C?style=for-the-badge&logo=files&logoColor=white" alt="云图原图包"></a>
+
+  <br><br>
+
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(minSdk%2026)-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white">
+  <img src="https://img.shields.io/badge/覆盖范围-34%20省%20%C2%B7%202883%20区县-5AC8FA?style=flat-square">
+
+  <p><b>看清全国每一县的天，也能从一张天气截图反推它在哪。</b><br>
+  无需登录、无开屏广告的纯 Compose 国产气象聚合与可视化工具。</p>
+
+  <p>
+    <a href="#-下载与安装">下载安装</a> ·
+    <a href="#-在线演示无需安装">在线演示</a> ·
+    <a href="#-界面一览">界面一览</a> ·
+    <a href="#-核心功能">核心功能</a> ·
+    <a href="#-数据源与架构">数据源与架构</a> ·
+    <a href="#-从源码构建">从源码构建</a>
+  </p>
+</div>
+
+---
+
+## ✨ 下载与安装
+
+<table>
+<tr>
+<td width="50%" align="center">
+  <a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/qr-download.png" width="150" alt="APK 下载二维码"></a><br>
+  <b><a href="https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/WeatherAtlas-V4.1.1.apk">⬇️ 下载安装包 WeatherAtlas-V4.1.1.apk</a></b><br>
+  <sub>v4.1.1 · versionCode 46 · 20.5 MB · Android 8.0+ 覆盖安装</sub>
+</td>
+<td width="50%" align="center">
+  <a href="https://xqe-bkflda.github.io/weatheratlas/"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/qr-demo.png" width="150" alt="在线演示二维码"></a><br>
+  <b><a href="https://xqe-bkflda.github.io/weatheratlas/">🌐 手机扫码打开在线演示站</a></b><br>
+  <sub>无需下载 App，浏览器直接看 6 个导出大屏</sub>
+</td>
+</tr>
+</table>
+
+- 📦 **历史版本与全部附件**：[Releases 页面](https://github.com/xqe-bkflda/weatheratlas/releases)
+- 🛰️ **卫星云图原图素材包**：[cloud-frames-258.zip](https://github.com/xqe-bkflda/weatheratlas/releases/download/v4.1.1/cloud-frames-258.zip)（258 张国家气象网 FY-4B 原图，每 15 分钟一张，约 30MB，对应原文件名 `云图258张.zip`）
+- 🔐 **签名说明**：测试包使用 debug 签名，支持同签名覆盖安装，不需要卸载旧版清空数据。
+
+## 🌐 在线演示（无需安装）
+
+App 导出的 HTML 全部是**零外部依赖的自包含文件**（图片内嵌 base64，Canvas 自绘），下面直接托管在本仓库的 GitHub Pages 上，点击封面或标题即可打开：
+
+<table>
+<tr>
+  <td width="50%">
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/national-map.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/national-map.jpg" width="100%"></a>
+    <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/national-map.html">🗺️ 全国天气地图</a></b>
+    <br><sub>气温 / 降水 / 湿度 / 气压 / 能见度 / AQI / 阵风 / 露点 / 体感 / 台风图层切换，点选区县看详情，底部回放历史天气。</sub>
+  </td>
+  <td width="50%">
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/satellite-player.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/satellite.jpg" width="100%"></a>
+    <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/satellite-player.html">🛰️ 卫星云图逐帧回放</a></b>
+    <br><sub>144 帧缓存云图连续播放，0.5x–4x 倍速、进度条拖动、缩略时间轴、全屏与缩放。</sub>
+  </td>
+</tr>
+<tr>
+  <td width="50%">
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/wind-field.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/wind.jpg" width="100%"></a>
+    <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/wind-field.html">💨 全国风场图</a></b>
+    <br><sub>72×44 网格 IDW 反距离插值 + 粒子流线动画，风速热力、风向箭头叠加层与风场概览面板。</sub>
+  </td>
+  <td width="50%">
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/temperature-layer.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/temp.jpg" width="100%"></a>
+    <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/temperature-layer.html">🌡️ 全国气温图</a></b>
+    <br><sub>2883 区县实时 Canvas 渲染，颜色分级、省名标注、搜索区县快速定位与悬停详情。</sub>
+  </td>
+</tr>
+<tr>
+  <td width="50%">
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/typhoon-2026.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/typhoon.jpg" width="100%"></a>
+    <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/typhoon-2026.html">🌀 2026 年台风路径动态</a></b>
+    <br><sub>32 个台风全档案，按日活跃 / 全年总览 / 单选追踪，强度等级分色、预报虚线、逐帧与倍速播放。</sub>
+  </td>
+  <td width="50%">
+    <a href="https://xqe-bkflda.github.io/weatheratlas/demos/ranking-national.html"><img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/covers/ranking.jpg" width="100%"></a>
+    <br><b><a href="https://xqe-bkflda.github.io/weatheratlas/demos/ranking-national.html">🏆 全国排行榜导出</a></b>
+    <br><sub>全国 2883 区县实测数据静态排行快照：最热、最冷、风最大等指标 Top 10。</sub>
+  </td>
+</tr>
+</table>
+
+> 演示页是 App 导出时刻的快照（数据时间显示在页面顶栏）。想看实时滚动的数据，安装上面的 APK 即可。
+
+## 📱 界面一览
 
 <p align="center">
-  <img src="docs/screenshots/weather-home.jpg" width="180" alt="天气首页">
-  <img src="docs/screenshots/map-temp.jpg" width="180" alt="全国气温地图">
-  <img src="docs/screenshots/map-cloud.jpg" width="180" alt="卫星云图回放">
-  <img src="docs/screenshots/map-wind.jpg" width="180" alt="全国风场图">
-  <img src="docs/screenshots/typhoon-map.jpg" width="180" alt="台风路径图">
-  <img src="docs/screenshots/ranking.jpg" width="180" alt="全国天气排行">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/weather-home.jpg" width="19%" alt="天气首页">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/map-temp.jpg" width="19%" alt="全国气温">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/map-cloud.jpg" width="19%" alt="云图回放">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/map-wind.jpg" width="19%" alt="风场图">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/typhoon-map.jpg" width="19%" alt="台风路径">
 </p>
-
-## 在线预览（无需安装，点开就看）
-
-App 支持一键导出**完全自包含的离线 HTML**（图片转 base64 内嵌，零外部脚本与样式依赖）。下面这些是真实导出的演示页，已开启 GitHub Pages 在线预览，也可直接进入 **演示导航首页**：<https://xqe-bkflda.github.io/weatheratlas/>
-
-| 演示页 | 在线打开 | 能玩什么 |
-|---|---|---|
-| 🗺️ **全国天气地图** | [打开](https://xqe-bkflda.github.io/weatheratlas/demos/national-map.html) | 多指标图层切换、区县检索、点选查看详情、台风路径与年份切换 |
-| 🛰️ **卫星云图逐帧回放** | [打开](https://xqe-bkflda.github.io/weatheratlas/demos/satellite-player.html) | 144 帧缓存云图连播，0.5x–4x 倍速、进度条拖动、双指/滚轮缩放、全屏 |
-| 🌡️ **全国气温图** | [打开](https://xqe-bkflda.github.io/weatheratlas/demos/temperature-layer.html) | Canvas 绘制的全国 2883 区县气温分布、区县搜索定位、缩放查看 |
-| 💨 **全国风场图** | [打开](https://xqe-bkflda.github.io/weatheratlas/demos/wind-field.html) | IDW 插值流线粒子动画、多时次切换、地图缩放平移 |
-| 🌀 **2026 年台风轨迹** | [打开](https://xqe-bkflda.github.io/weatheratlas/demos/typhoon-2026.html) | 台风清单、单选/全部轨迹、强度分色、风圈与预报线、逐时回放 |
-| 🏆 **全国排行榜导出** | [打开](https://xqe-bkflda.github.io/weatheratlas/demos/ranking-national.html) | 全国 2883 区县实测数据静态榜单（最热 / 最冷等指标 Top 10） |
-
-> 全部在线页均为静态快照（数据时间见页面标题/页头），不会自动刷新；实时数据请下载 App 查看。
-
-## 下载安装
-
-- **最新 APK（v4.1.1）**：前往 [Releases 页面](https://github.com/xqe-bkflda/weatheratlas/releases) 下载 `WeatherAtlas-V4.1.1.apk`，覆盖安装即可。
-- **多天云图原始帧素材包**：Releases 中的 `cloud-frames-258.zip`（文件名对应「云图258张.zip」）（共 258 张国家气象网卫星云图原图，每 15 分钟一张，文件名 `YYYY-MM-DD-HHmm.png`），方便离线整理或做二次创作。
-- **系统要求**：Android 8.0（API 26）及以上。
-
-## 功能亮点
-
-### 1. 天气首页：多地点与生活指标
-- 保存多个省 / 市 / 区县，左右滑动卡片切换；支持全国或整市视角。
-- 小米天气实况优先（温度、体感、湿度、天气现象、AQI、PM2.5、风、日出日落），缺失字段自动用中国天气网 `sk_2d` 与中央气象台补齐。
-- 紫外线、湿度、体感、风速环形仪表卡；24 小时逐时曲线与 15 日 Catmull-Rom 平滑温度折线。
-- 分钟级降水文案（“X 公里外正在下雨 / X 小时后下雨 / 雨渐停”）与生活指数卡片。
-
-### 2. 天气图鉴：从一张截图反推它在哪
-- 拿别人的天气截图，把「当前气温、体感、PM2.5、今日最低/最高、天气类型、省份、预警提示」填进去，实时反推最可能的区县。
-- 留空字段不参与匹配；每条结果给出 0–100 匹配分与明细解释（点 `?` 查看打分规则）。
-- 底部 5 个标签里的「定位」同时提供省→市→区县逐级选择、直接输入名称、IP 粗定位、GPS 精确定位。
-
 <p align="center">
-  <img src="docs/screenshots/atlas-locate.jpg" width="220" alt="天气图鉴反推">
-  <img src="docs/screenshots/locate-picker.jpg" width="220" alt="保存位置与定位">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/atlas-locate.jpg" width="19%" alt="天气图鉴反推">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/locate-picker.jpg" width="19%" alt="位置选择">
+  <img src="https://raw.githubusercontent.com/xqe-bkflda/weatheratlas/main/docs/screenshots/ranking.jpg" width="19%" alt="全国排行">
 </p>
 
-### 3. 全国地图：13 个图层与多天回放
-- **13 个图层**：气温 / 雷达 / 云图 / 风场 / 降水 / 湿度 / 气压 / 能见度 / 空气质量 / 阵风 / 露点 / 体感 / 台风，点击圆点即可弹出该县天气详情。
-- **雷达与云图时间轴**：支持播放、正反向切换、拖动时间轴；全量预解码 + 内存 LRU 缓存，快速从第一帧滑到最后一帧也不卡。页面实时显示「已缓存 xx/xx」。
-- **降水雷达双层底图**：高德瓦片暗色底图叠加小米天气全国雷达拼图，另有独立全屏雷达页（蓝点定位、图例、复色/强度条）。
-- **自绘风场**：GFS 风矢量 + IDW 插值流线粒子，流线方向即风吹去向；也可查看国家气象网原图。
-- **台风路径**：NMC 台风网数据，风圈四象限、旋转风眼符号、多台风叠加回放与倍速控制。
-- 双击 / 双指缩放平移（Web Mercator 统一投影，锚点不漂）。
+## 🧩 核心功能
 
-### 4. 排行、预警与后台推送
-- 全国或指定省份范围内按最热、最冷、风最大、降水最多、能见度等指标排名；所有榜单可导出为 HTML 或图片。
-- **后台定时任务（WorkManager）**：
-  - 新预警检查：与上次对比，达到所选等级才推送；
-  - 早晚天气提醒：早 7 点 / 晚 7 点左右推送已保存地点今天/明天的天气；
-  - 异常天气提醒：暴雨、暴雪、沙尘暴或橙色以上预警才打扰；
-  - 夜间免打扰（23:00–次日 6:00）与后台定时拉取云图/雷达图片缓存。
-
-### 5. 导出与缓存管理
-- 地图右上角下载按钮：导出全国地图全页 HTML、图层 HTML、风场 HTML、云图/雷达/气温逐帧回放 HTML、台风动态 HTML、排行榜 HTML，以及精绘 PNG 图片。
-- 设置页可按类别开启「多天云图 / 气温图 / 雷达图」缓存并设保留天数（3 / 7 / 15 天 / 无限）。
-- 分类显示缓存占用，支持单项清理或一键全清；手动导出的文件单独统计。
-
-## 数据与素材来源
-
-| 来源 | 用途 |
+| 模块 | 说明 |
 |---|---|
-| **中国天气网** `d1.weather.com.cn/sk_2d` / `weather_index` | 2883 区县实况主力（气温、湿度、风、24h 降水、能见度、PM2.5）、生活指数与 7 天预报 |
-| **小米天气网关** `weatherapi.market.xiaomi.com/wtr-v3` | 实况、逐小时与 15 日预报、AQI/PM2.5、分钟级降水、生活指数、全国雷达拼图 |
-| **中央气象台** `weather.cma.cn` / `www.nmc.cn` | 站点实况兜底、全国预警、台风路径与风圈、FY-4B 卫星云图、全国雷达拼图、逐时气温与风场 |
-| **国家气象中心台风网** `typhoon.nmc.cn` | 台风实况路径、预报路径、历史台风档案 |
-| **高德地图瓦片** `webrd0x.is.autonavi.com` | 地图暗色底图、坐标逆地理参考 |
-| **ip-api.com** | IP 粗定位（仅用户主动点击时使用） |
+| **天气首页** | 保存多地点卡片左右切换；小米实况 + `sk_2d` + CMA 多源融合补齐；紫外线/湿度/体感/风环形仪表；24 小时逐时与 15 日 Catmull-Rom 平滑温度折线；分钟级降水成品文案与生活指数。 |
+| **天气图鉴（招牌玩法）** | 输入别人天气截图上的温度、体感、PM2.5、高低温、天气类型、省份、预警，实时从 2883 个区县中**反推它拍在哪**。留空字段不参与匹配，附 0–100 评分与打分规则说明。 |
+| **13 图层全国地图** | 气温 / 雷达 / 云图 / 风场 / 降水 / 湿度 / 气压 / 能见度 / 空气质量 / 阵风 / 露点 / 体感 / 台风；Web Mercator 统一投影；高德暗色瓦片底图；双指缩放锚点稳定。 |
+| **雷达 & 云图回放** | 全量预取解码 + 内存 LRU，时间轴从头拖到尾不卡；地图雷达层叠加小米雷达与高德底图，另有全屏降水雷达页；显示「已缓存 xx/xx」。 |
+| **风场流线粒子** | GFS 风矢量插值，自绘粒子流线动画，方向与吹向一致；一键对照国家气象网原图。 |
+| **台风路径与风圈** | NMC 台风网实时与历史路径，四象限风圈半径、旋转风眼图标、多台风叠加与倍速回放。 |
+| **排行与导出** | 全国或分省按多指标排名；右上角一键导出全页地图 HTML、图层 HTML、风场 HTML、帧回放 HTML、台风动态 HTML、排行榜 HTML 与精绘 PNG。 |
+| **后台通知** | WorkManager 定时拉取；新预警按等级过滤、早晚 7 点天气提醒、暴雨/暴雪/沙尘/橙色预警异常提醒、夜间免打扰、后台预缓存图片。 |
 
-> 各区县数据源 availability 不同，部分海岛或缺少 `sk_2d` 站点的区县会自动用小米坐标实况 + `sk_2d` 邻近站/区划补全；特殊区划（三沙各岛、港澳分区、新建市等）已内置映射表。
+## 🧱 数据源与架构
 
-## 从源码构建
+### 数据源
+| 来源 | 负责什么 | 特点 / 注意 |
+|---|---|---|
+| **中国天气网** `sk_2d` / `weather_index` | 区县实况主力、24h 降水、PM2.5、生活指数、7 天预报 | GBK 编码，需带 Referer；已做 UTF-8/GB18030 自适应 |
+| **小米天气网关** `weatherapi.market.xiaomi.com/wtr-v3` | 实况、逐小时、15 日、AQI、分钟级降水、全国雷达拼图 | 海岛哨兵值（0°/0%/99 天气码）已识别并回退 |
+| **中央气象台** `weather.cma.cn` / `nmc.cn` | 站点实况兜底、全国预警、云图、雷达、气温、风场、台风 | 文件名 UTC 与 `data-time` 北京时间已统一解析 |
+| **高德地图** | 暗色底图瓦片、逆地理道路名 | Web Mercator 瓦片 + 压暗滤镜 |
+| **ip-api.com** | 用户手动点击时的 IP 粗定位 | 不自动采集位置 |
 
-### 环境要求
-- JDK 17+（本工程开发环境使用 JDK 21）
-- Android SDK 36（`compileSdk = 36`，`targetSdk = 36`）
-- Gradle 9.8+（AGP 9.4.1，Kotlin 2.4.21）
+### 工程结构
+```text
+app/src/main/java/com/weather/atlas/
+├── MainActivity.kt          # Compose 主骨架、5 Tab 切换、预加载与雷达图层
+├── BackgroundRefresh.kt     # WorkManager：预警 / 早晚 / 异常天气 / 媒体缓存 Worker
+├── data/
+│   ├── Models.kt            # 模型、数值有效性过滤（9999/0° 哨兵值）、体感计算、打分匹配
+│   └── Repo.kt              # 多源拉取、并发限流、解析、缓存合并、区县与 AREAID 映射
+└── ui/
+    ├── HomeScreen.kt        # 天气首页
+    ├── MapScreen.kt         # 全国地图 13 图层、时间轴、风场粒子、台风
+    ├── RadarScreen.kt       # 全屏降水雷达
+    ├── Screens.kt           # 天气图鉴反推、定位、排行、详情与设置
+    ├── PickerScreen.kt      # 省市区选择
+    ├── WeatherVisuals.kt    # 仪表环、分钟降水等自定义组件
+    ├── TempTrendChart.kt    # 温度趋势折线
+    ├── Downloads.kt         # 自包含 HTML 导出
+    ├── PngExport.kt         # Canvas 精绘 PNG 导出
+    └── GaodeTiles.kt        # 高德瓦片下载与暗色处理
+```
 
-### 步骤
+## 🛠️ 从源码构建
+
+- **环境**：JDK 17+、Android SDK 36、Gradle 9.8+（AGP `9.4.1` / Kotlin `2.4.21`）
+- **包名**：`com.weather.atlas`，`minSdk 26` / `targetSdk 36`
+
 ```bash
 git clone https://github.com/xqe-bkflda/weatheratlas.git
 cd weatheratlas
-
-# 创建 local.properties，指向你的 Android SDK
 echo "sdk.dir=/path/to/android-sdk" > local.properties
-
-# 构建 debug 包（产物在 app/build/outputs/apk/debug/app-debug.apk）
-./gradlew assembleDebug
-# 或直接调用本机 gradle：
 gradle assembleDebug
+# APK 输出：app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> **打包提示**：本工程依赖图较大，请使用 `assembleDebug` 构建（多 dex 布局在部分国产 ROM 上冷启动更稳）；`assembleRelease` 未开启混淆且合并 dex 后体积与加载表现较差。签名使用本机 `~/.android/debug.keystore` 即可覆盖安装测试包。
+> ⚠️ **打包经验**：请用 `assembleDebug`（多 dex 在国产 ROM 上启动更稳）。本工程未启用 Release 混淆收缩，`assembleRelease` 合并 dex 后冷启动体验较差。
 
-### 目录结构
-```text
-WeatherAtlas/
-├── app/
-│   └── src/main/
-│       ├── assets/               # 2883 区县表、AREAID 映射、CMA 站号、边界 GeoJSON、HTML 导出模板
-│       ├── res/                  # 天气图标、赞赏码等静态资源
-│       └── java/com/weather/atlas/
-│           ├── MainActivity.kt        # 主界面骨架、底部导航、后台初始化与雷达图层
-│           ├── BackgroundRefresh.kt   # WorkManager 定时任务（预警/早晚/异常天气/媒体缓存）
-│           ├── data/
-│           │   ├── Models.kt          # 数据模型、数值有效性校验、天气分类与体感计算
-│           │   └── Repo.kt            # 多源拉取、解析、合并、缓存、打分匹配与区县索引
-│           └── ui/
-│               ├── HomeScreen.kt      # 天气首页
-│               ├── MapScreen.kt       # 全国地图（13 图层、时间轴、风场粒子、台风）
-│               ├── RadarScreen.kt     # 全屏降水雷达
-│               ├── Screens.kt         # 定位、天气图鉴、排行、设置与详情页
-│               ├── PickerScreen.kt    # 省市区选择器
-│               ├── WeatherVisuals.kt  # 环形仪表、分钟降水等可视化组件
-│               ├── TempTrendChart.kt  # 温度趋势折线
-│               ├── Downloads.kt       # 导出全页 HTML / 帧回放页 / 台风动态页
-│               ├── PngExport.kt       # Canvas 精绘 PNG 导出
-│               └── GaodeTiles.kt       # 高德瓦片下载与暗色滤镜
-├── docs/
-│   ├── demos/                   # 本 README 在线预览的 HTML（由 GitHub Pages 发布）
-│   └── screenshots/             # 界面截图
-├── exports/                     # HTML 模板说明与导出风格指南
-└── tools/                       # 抓取/整理区县与站号辅助脚本
-```
+## 🙏 致谢与声明
 
-## 致谢与说明
+- 风场流线可视化参考开源项目 [cambecc/earth](https://github.com/cambecc/earth)。
+- 气象数据版权归中央气象台、中国天气网及各数据提供方所有，本 App 仅做聚合展示与个人学习交流，商用风险自负。
+- 如果你觉得做得不错，可以在 App 设置页底部请作者喝杯咖啡 ☕。
 
-- 风场流线可视化思路参考 [cambecc/earth](https://github.com/cambecc/earth)。
-- 天气图标使用项目内置的 3D 风格图标资源；数据版权归各气象机构所有，本应用仅作聚合展示与学习交流。
-- 作者：**xqe-bkflda** · 仓库：<https://github.com/xqe-bkflda/weatheratlas>
+<div align="center">
+  <sub>Made with ❤️ and Jetpack Compose by <a href="https://github.com/xqe-bkflda">xqe-bkflda</a></sub>
+</div>
