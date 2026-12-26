@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>天气 Atlas · 全国图层图</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f1a;--card:#121a2b;--card2:#1b2740;--line:#2a3a5c;
+  --text:#e8eef9;--dim:#8fa3c4;--faint:#6b7d99;--acc:#5ac8fa;
+  --acc-dim:rgba(90,200,250,.14);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column}
+header{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px 12px}
+.titlebar{display:flex;align-items:center;gap:10px;min-width:0}
+.bar{flex:none;width:4px;height:30px;border-radius:2px;background:var(--acc)}
+h1{font-size:20px;font-weight:750;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{margin-left:8px;flex:none;font-size:11px;color:var(--acc);background:var(--acc-dim);border:1px solid rgba(90,200,250,.4);padding:2px 9px;border-radius:999px}
+.sub{margin-top:3px;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats{flex:none;text-align:right;font-size:11px;color:var(--faint);line-height:1.7}
+.stats b{color:var(--text);font-weight:600}
+.toolbar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 20px;border-top:1px solid rgba(143,163,196,.12);border-bottom:1px solid rgba(143,163,196,.12);background:rgba(10,15,26,.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.layers{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:thin;padding:2px}
+.pill{flex:none;font-size:12.5px;color:var(--dim);background:var(--card);border:1px solid var(--line);padding:6px 13px;border-radius:999px;cursor:pointer;transition:.15s;user-select:none;white-space:nowrap}
+.pill:hover{color:var(--text);border-color:rgba(143,163,196,.4)}
+.pill.on{color:var(--acc);background:var(--acc-dim);border-color:rgba(90,200,250,.5);font-weight:600}
+.tools{position:relative;display:flex;align-items:center;gap:6px}
+#q{width:150px;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 30px 7px 12px;font-size:12.5px;outline:none;transition:.15s}
+#q:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(90,200,250,.15)}
+#q::placeholder{color:var(--faint)}
+#qclear{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:none;background:none;color:var(--faint);font-size:15px;cursor:pointer;display:none;padding:2px;line-height:1}
+#qclear.show{display:block}
+.qmenu{position:absolute;top:calc(100% + 6px);right:0;width:300px;max-height:262px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.5);z-index:40;display:none}
+.qmenu.show{display:block}
+.qitem{padding:9px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.qitem:hover,.qitem.sel{background:var(--card2)}
+.qitem .n{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qitem .p{flex:none;font-size:11.5px;color:var(--faint)}
+.qnone{padding:10px 14px;color:var(--faint);font-size:12px}
+mark{background:rgba(90,200,250,.35);color:#fff;border-radius:2px;padding:0 1px}
+.zbtn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--dim);font-size:16px;cursor:pointer;line-height:1;transition:.15s}
+.zbtn:hover{color:var(--text);border-color:rgba(143,163,196,.4)}
+#wrap{position:relative;flex:1;min-height:300px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#cv.zoom{cursor:pointer}#cv.drag{cursor:grabbing}
+#tip{position:absolute;z-index:30;display:none;pointer-events:none;min-width:218px;max-width:300px;background:rgba(18,26,43,.97);border:1px solid var(--line);border-radius:14px;padding:13px 15px 11px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+#tip::before{content:"";position:absolute;left:14px;top:-1px;width:34px;height:3px;border-radius:2px;background:var(--acc)}
+#tip .head{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+#tip .n{font-size:15px;font-weight:700}
+#tip .pin{flex:none;font-size:10px;color:var(--acc);border:1px solid rgba(90,200,250,.5);border-radius:999px;padding:0 6px}
+#tip .meta{font-size:11.5px;color:var(--dim)}
+#tip .wx{font-size:12px;color:var(--dim);margin:2px 0 8px}
+#tip .main{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
+#tip .main .v{font-size:26px;font-weight:750;color:var(--acc);letter-spacing:-.01em}
+#tip .main .u{font-size:13px;color:var(--dim)}
+#tip .grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(143,163,196,.16)}
+#tip .g{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
+#tip .g i{color:var(--faint);font-style:normal}
+#tip .g b{font-weight:600;font-variant-numeric:tabular-nums}
+#tip .mini{margin-top:7px;font-size:11px;color:var(--faint)}
+#legend{position:absolute;left:16px;bottom:16px;z-index:20;max-width:calc(100% - 32px);background:rgba(18,26,43,.92);border:1px solid var(--line);border-radius:14px;padding:11px 14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#legend .lt{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+#legend .lt b{font-size:12.5px;color:var(--text);font-weight:600}
+#legend .lt .r{font-size:11px;color:var(--faint)}
+#bandwrap{position:relative;width:min(360px,50vw);height:44px}
+#band{position:absolute;left:0;right:0;top:0;height:12px;border-radius:7px}
+#ticks{position:absolute;left:0;right:0;top:0;height:12px;pointer-events:none}
+.tick{position:absolute;top:-3px;width:2px;height:17px;background:rgba(143,163,196,.4)}
+.tl{position:absolute;top:18px;transform:translateX(-50%);font-size:9.5px;color:var(--faint);white-space:nowrap;line-height:1}
+#lmin,#lmax{position:absolute;top:18px;font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums;line-height:1}
+#lmin{left:0}#lmax{right:0}
+#lcount{margin-top:24px;font-size:10.5px;color:var(--faint)}
+.hint{position:absolute;right:16px;bottom:16px;z-index:15;font-size:11px;color:var(--faint);background:rgba(10,15,26,.6);padding:5px 9px;border-radius:8px;pointer-events:none}
+@media (max-width:720px){
+  header{padding:12px 14px 10px}
+  h1{font-size:17px}
+  .toolbar{padding:8px 12px;flex-wrap:wrap}
+  .tools{order:3;width:100%}
+  #q{flex:1;width:auto}
+  .qmenu{left:0;right:0;width:auto}
+  #legend{left:12px;bottom:12px}
+  .hint{display:none}
+  #tip{max-width:min(300px,calc(100vw - 40px))}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="titlebar">
+    <div class="bar"></div>
+    <div style="min-width:0">
+      <div style="display:flex;align-items:center;min-width:0">
+        <h1 id="title">全国图层图</h1>
+        <span class="badge" id="layerBadge">气温</span>
+      </div>
+      <div class="sub" id="subtitle">天气 Atlas · 示例数据</div>
+    </div>
+  </div>
+  <div class="stats" id="stats"><b>--</b> 个区县<br><span id="statCnt">--</span></div>
+</header>
+<div class="toolbar">
+  <div class="layers" id="layers"></div>
+  <div class="tools">
+    <input id="q" placeholder="搜索区县 / 省份…" autocomplete="off" spellcheck="false">
+    <button id="qclear" tabindex="-1">×</button>
+    <div class="qmenu" id="qmenu"></div>
+    <button class="zbtn" id="zoomIn" title="放大">＋</button>
+    <button class="zbtn" id="zoomOut" title="缩小">－</button>
+    <button class="zbtn" id="reset" title="复位" style="font-size:11px">复位</button>
+  </div>
+</div>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="tip"></div>
+  <div id="legend">
+    <div class="lt"><b id="ltName">气温</b><span class="r" id="ltRange">-20° ~ 30°</span></div>
+    <div id="bandwrap"><div id="band"></div><div id="ticks"></div><div id="lmin"></div><div id="lmax"></div></div>
+    <div id="lcount"></div>
+  </div>
+  <div class="hint" id="hint">滚轮 / 双指缩放 · 拖拽平移 · 悬停 0.6 秒或点击查看</div>
+</div>
+<noscript><p style="padding:40px;color:#8fa3c4">该模板需要启用 JavaScript。</p></noscript>
+
+<script id="wa-data" type="application/json">__WA_DATA__</script>
+
+<script>
+(function(){
+'use strict';
+
+/* ============ 图层注册表：一个模板渲 9 个图层 ============ */
+const DEG = Math.PI / 180;
+const mer = f => Math.log(Math.tan(Math.PI / 4 + f * DEG / 2));
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+
+function hex2rgb(h){ h=h.charAt(0)==='#'?h.slice(1):h; return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function mix(c1,c2,f){ const a=hex2rgb(c1),b=hex2rgb(c2); return 'rgb('+[0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*f)).join(',')+')'; }
+function ramp(t,stops){ if(t<=stops[0][0]) return stops[0][1]; for(let i=0;i<stops.length-1;i++){ const a=stops[i],b=stops[i+1]; if(t<=b[0]){ const f=clamp01((t-a[0])/(b[0]-a[0]||1)); return mix(a[1],b[1],f); } } return stops[stops.length-1][1]; }
+function band(v,cuts){ for(const c of cuts){ if(v < c[0]) return c[1]; } return cuts[cuts.length-1][1]; }
+function alphaCol(col,a){
+  if(!col) return 'rgba(0,0,0,0)';
+  if(col.charAt(0)==='#'){ const h=hex2rgb(col); return 'rgba('+h[0]+','+h[1]+','+h[2]+','+a+')'; }
+  if(col.indexOf('rgb(')===0) return col.replace('rgb(','rgba(').replace(')',','+a+')');
+  return col;
+}
+
+/* 气温连续色带（与 App tempColor 同分档：< -20 深蓝 → 蓝 → 青 → 黄 → 橙 → > 30 红） */
+const TEMP_STOPS = [[0,'#3B4CCA'],[0.3,'#2F8FE0'],[0.5,'#35B8A8'],[0.7,'#E8C547'],[0.85,'#F08A3C'],[1,'#E0453C']];
+
+const LAYERS = {
+  temp:      { title:'气温',   unit:'°C',     get:r=>r[6], legend:{type:'ramp', stops:TEMP_STOPS, range:'-20° ~ 30°', min:'-20°', max:'30°', vmin:-20, vmax:30},
+               color:r=>{ const t=r[6]; return t==null?null:ramp((t+20)/50,TEMP_STOPS); } },
+  precip:    { title:'降水',   unit:'mm',     get:r=>r[13], legend:{type:'bands', colors:['#B8E6FF','#6FB3FF','#3B82F6','#1D4ED8','#7C3AED'], range:'0 → 50+ mm', min:'0', max:'50+ mm', ticks:[[0.2,'1'],[0.4,'10'],[0.6,'20'],[0.8,'50']]},
+               color:r=>{ const p=r[13]; return p==null?null:band(p,[[1,'#B8E6FF'],[10,'#6FB3FF'],[20,'#3B82F6'],[50,'#1D4ED8'],[999,'#7C3AED']]); } },
+  humidity:  { title:'湿度',   unit:'%',      get:r=>r[7], legend:{type:'bands', colors:['#B45309','#D97706','#84CC16','#22C55E','#0EA5E9'], range:'0 → 100%', min:'0%', max:'100%', ticks:[[0.2,'40%'],[0.4,'60%'],[0.6,'75%'],[0.8,'90%']]},
+               color:r=>{ const h=r[7]; return h==null?null:band(h,[[40,'#B45309'],[60,'#D97706'],[75,'#84CC16'],[90,'#22C55E'],[101,'#0EA5E9']]); } },
+  pressure:  { title:'气压',   unit:'hPa',    get:r=>r[14], legend:{type:'bands', colors:['#7C3AED','#2563EB','#0EA5E9','#22C55E','#F59E0B','#DC2626'], range:'980 → 1040 hPa', min:'980', max:'1040 hPa', ticks:[[0.167,'995'],[0.333,'1005'],[0.5,'1015'],[0.667,'1025'],[0.833,'1035']]},
+               color:r=>{ const p=r[14]; return p==null?null:band(p,[[995,'#7C3AED'],[1005,'#2563EB'],[1015,'#0EA5E9'],[1025,'#22C55E'],[1035,'#F59E0B'],[2000,'#DC2626']]); } },
+  visibility:{ title:'能见度', unit:'km',     get:r=>r[15], legend:{type:'bands', colors:['#DC2626','#F59E0B','#FDE047','#86EFAC','#38BDF8'], range:'0 → 20+ km', min:'0 km', max:'20+ km', ticks:[[0.2,'2'],[0.4,'5'],[0.6,'10'],[0.8,'15']]},
+               color:r=>{ const v=r[15]; return v==null?null:band(v,[[2,'#DC2626'],[5,'#F59E0B'],[10,'#FDE047'],[15,'#86EFAC'],[999,'#38BDF8']]); } },
+  aqi:       { title:'空气质量',unit:'',      get:r=>r[19]!=null?r[19]:r[12], legend:{type:'bands', colors:['#22C55E','#EAB308','#F97316','#EF4444','#7E22CE'], range:'0 → 300+', min:'0', max:'300+', ticks:[[0.2,'50'],[0.4,'100'],[0.6,'150'],[0.8,'250']]},
+               color:r=>{ const v=r[19]!=null?r[19]:r[12]; return v==null?null:band(v,[[50,'#22C55E'],[100,'#EAB308'],[150,'#F97316'],[250,'#EF4444'],[999,'#7E22CE']]); } },
+  gust:      { title:'阵风',   unit:'km/h',   get:r=>r[16]!=null?r[16]:r[8], legend:{type:'bands', colors:['#6FB3FF','#4DD6A8','#FFD166','#FF9F43','#FF4D4D'], range:'0 → 90+ km/h', min:'0', max:'90+ km/h', ticks:[[0.2,'10'],[0.4,'30'],[0.6,'50'],[0.8,'75']]},
+               color:r=>{ const v=r[16]!=null?r[16]:r[8]; return v==null?null:band(v,[[10,'#6FB3FF'],[30,'#4DD6A8'],[50,'#FFD166'],[75,'#FF9F43'],[999,'#FF4D4D']]); } },
+  dew:       { title:'露点',   unit:'°C',     get:r=>r[17], legend:{type:'ramp', stops:TEMP_STOPS, range:'-20° ~ 30°', min:'-20°', max:'30°', vmin:-20, vmax:30},
+               color:r=>{ const t=r[17]; return t==null?null:ramp((t+20)/50,TEMP_STOPS); } },
+  feels:     { title:'体感',   unit:'°C',     get:r=>r[18], legend:{type:'ramp', stops:TEMP_STOPS, range:'-20° ~ 30°', min:'-20°', max:'30°', vmin:-20, vmax:30},
+               color:r=>{ const t=r[18]; return t==null?null:ramp((t+20)/50,TEMP_STOPS); } },
+};
+const LAYER_ORDER = ['temp','precip','humidity','pressure','visibility','aqi','gust','dew','feels'];
+for (const k of LAYER_ORDER) LAYERS[k].key = k;
+
+/* ============ 内置演示数据（占位符未替换时使用，粗轮廓仅供预览） ============ */
+// ==DEMO_START==
+const DEMO_JSON = {
+  "geoBounds": [73.0, 135.5, 17.5, 54.0],
+  "layer": "temp",
+  "title": "全国气温图（示例数据）",
+  "time": "2026-12-23 19:00",
+  "source": "演示数据",
+  "geoLabels": [["北京",116.4,40.3],["天津",117.2,39.2],["河北",115.2,38.6],["山西",112.3,37.4],["内蒙古",112.0,42.5],["辽宁",122.6,41.2],["吉林",126.5,43.5],["黑龙江",127.5,47.5],["上海",121.4,31.0],["江苏",119.3,33.0],["浙江",120.0,29.0],["安徽",117.0,32.0],["福建",118.3,26.3],["江西",115.5,27.5],["山东",118.0,36.0],["河南",113.5,33.9],["湖北",112.5,30.8],["湖南",112.0,27.6],["广东",113.5,23.5],["广西",108.8,23.5],["海南",109.8,19.2],["四川",103.0,30.0],["重庆",106.9,29.8],["贵州",106.7,26.5],["云南",101.5,25.0],["西藏",88.5,31.5],["陕西",108.8,35.6],["甘肃",102.5,38.0],["青海",95.5,35.5],["宁夏",106.0,37.0],["新疆",84.5,41.5],["台湾",121.0,23.7],["香港",114.2,22.3],["澳门",113.5,22.2]],
+  "outline": [[73.6,39.4],[75.2,41.0],[77.4,42.2],[80.0,43.6],[82.8,45.0],[85.6,46.6],[88.2,47.8],[91.0,48.6],[94.0,49.7],[97.6,50.1],[101.4,50.0],[105.0,49.1],[108.2,48.4],[111.2,48.8],[114.4,49.2],[117.6,49.6],[119.8,50.6],[122.0,52.0],[124.6,53.2],[126.2,53.6],[128.2,53.4],[130.4,50.8],[132.2,48.9],[134.0,48.0],[135.1,47.3],[134.2,46.6],[133.2,45.0],[132.0,43.6],[130.8,42.2],[129.4,41.2],[128.0,40.6],[126.4,39.7],[124.6,39.5],[123.0,40.0],[121.4,39.8],[120.5,39.0],[120.0,38.2],[119.9,37.2],[121.4,37.7],[122.4,37.5],[122.7,37.0],[121.9,36.3],[121.4,35.5],[120.9,34.7],[120.4,33.9],[120.0,33.0],[120.2,32.3],[120.9,31.8],[121.6,31.2],[121.9,30.5],[121.5,29.8],[121.0,29.0],[120.3,28.2],[119.6,27.4],[119.0,26.6],[118.4,25.8],[117.9,25.0],[117.1,24.2],[116.5,23.4],[115.9,22.8],[115.0,22.2],[114.3,21.9],[113.7,22.2],[113.0,22.4],[112.4,22.0],[111.8,21.5],[111.1,21.0],[110.4,20.9],[109.7,21.2],[109.0,21.5],[108.2,21.3],[107.6,20.8],[106.7,19.9],[105.8,19.5],[104.9,19.0],[104.0,18.7],[103.1,18.4],[102.2,18.8],[101.4,19.4],[100.5,20.1],[99.6,20.9],[99.1,21.6],[98.6,22.3],[98.0,23.0],[97.3,23.4],[96.5,23.8],[95.9,24.5],[95.2,25.4],[94.6,26.4],[94.3,27.7],[94.6,29.1],[95.3,30.5],[94.3,31.9],[94.7,33.6],[93.4,34.6],[92.0,35.5],[90.5,36.6],[88.9,37.5],[87.2,38.2],[85.8,38.5],[84.3,38.8],[82.7,39.4],[81.2,39.8],[79.8,40.2],[78.4,40.6],[77.2,41.1],[76.2,41.6],[75.4,40.9],[74.6,40.0]],
+  "geoCounties": [[122.5,53.0,"漠河","黑龙江","大兴安岭","晴",-28,55,8,"西北风",-18,-33,18,0,1032,25,15,-31,-34,22],[124.0,47.3,"齐齐哈尔","黑龙江","齐齐哈尔","晴",-20,52,10,"西北风",-12,-26,30,0,1031,22,17,-24,-26,40],[126.6,45.7,"哈尔滨","黑龙江","哈尔滨","多云",-18,60,12,"西北风",-10,-24,35,0,1029,18,20,-22,-25,45],[125.3,43.9,"长春","吉林","长春","多云",-16,58,14,"北风",-8,-22,40,0,1030,15,22,-20,-23,52],[123.4,41.8,"沈阳","辽宁","沈阳","晴",-9,50,8,"东北风",-2,-15,55,0,1028,20,14,-15,-14,60],[121.6,38.9,"大连","辽宁","大连","晴",-2,45,10,"北风",3,-8,48,0,1026,22,16,-8,-6,58],[118.2,39.6,"唐山","河北","唐山","晴",-2,40,8,"北风",3,-8,70,0,1026,15,13,-10,-7,75],[116.4,39.9,"北京","北京","北京","多云",-3,40,8,"北风",4,-9,68,0,1027,15,14,-11,-8,72],[117.2,39.1,"天津","天津","天津","多云",-3,42,7,"北风",3,-8,66,0,1027,14,13,-10,-8,70],[114.5,38.0,"石家庄","河北","石家庄","阴",-1,55,6,"东北风",3,-6,88,0,1026,10,12,-7,-5,88],[112.5,37.9,"太原","山西","太原","晴",-6,35,12,"西北风",1,-12,62,0,1025,30,20,-13,-11,65],[111.7,40.8,"呼和浩特","内蒙古","呼和浩特","晴",-11,40,15,"西北风",-4,-18,42,0,1028,28,24,-16,-16,55],[87.6,43.8,"乌鲁木齐","新疆","乌鲁木齐","小雪",-14,70,6,"东南风",-6,-22,80,0.5,1030,4,12,-18,-19,95],[89.2,42.9,"吐鲁番","新疆","吐鲁番","晴",0,30,4,"静风",6,-7,55,0,1030,30,7,-12,-4,60],[76.0,39.5,"喀什","新疆","喀什","浮尘",1,35,14,"东北风",6,-6,150,0,1022,3,18,-6,-3,160],[91.1,29.6,"拉萨","西藏","拉萨","晴",3,25,8,"西风",12,-6,20,0,1018,40,14,-9,-2,35],[92.1,31.5,"那曲","西藏","那曲","雪",0,55,16,"西风",4,-11,22,3,1012,2,25,-8,-2,30],[88.9,29.3,"日喀则","西藏","日喀则","晴",4,20,9,"西风",13,-5,15,0,1017,45,13,-10,-1,25],[101.8,36.6,"西宁","青海","西宁","晴",-7,30,10,"西北风",1,-15,35,0,1022,35,16,-14,-12,45],[103.8,36.0,"兰州","甘肃","兰州","多云",-4,40,8,"东北风",2,-11,60,0,1023,20,13,-12,-9,60],[94.7,40.1,"敦煌","甘肃","敦煌","晴",-5,25,12,"西北风",2,-13,28,0,1026,40,16,-15,-9,30],[106.3,38.5,"银川","宁夏","银川","晴",-6,35,9,"西北风",0,-13,45,0,1025,25,15,-13,-11,50],[108.9,34.3,"西安","陕西","西安","多云",1,55,6,"东北风",6,-4,105,0,1024,8,10,-4,-3,110],[113.6,34.7,"郑州","河南","郑州","阴",2,65,5,"北风",6,-1,130,0,1023,6,9,-1,0,135],[112.4,34.6,"洛阳","河南","洛阳","晴",2,45,5,"北风",6,-2,95,0,1024,12,9,-5,-2,98],[117.0,36.6,"济南","山东","济南","晴",0,40,7,"北风",5,-5,90,0,1025,16,12,-9,-5,92],[120.4,36.1,"青岛","山东","青岛","多云",1,50,9,"北风",5,-3,72,0,1024,18,14,-6,-3,75],[118.8,32.1,"南京","江苏","南京","阴",5,70,5,"东北风",9,2,98,0,1022,7,9,1,3,100],[117.2,34.3,"徐州","江苏","徐州","晴",2,45,6,"东北风",7,-3,85,0,1024,14,10,-6,-2,88],[121.5,31.2,"上海","上海","上海","阴",8,72,8,"东北风",11,4,76,0,1021,9,14,4,7,78],[120.2,30.3,"杭州","浙江","杭州","小雨",9,80,6,"东北风",11,6,62,1.2,1020,6,10,7,8,64],[117.3,31.8,"合肥","安徽","合肥","阴",5,75,4,"北风",9,2,88,0,1022,8,8,2,4,90],[119.3,26.1,"福州","福建","福州","小雨",13,82,7,"东北风",16,11,45,2.5,1019,5,12,11,14,48],[118.1,24.5,"厦门","福建","厦门","阵雨",15,84,9,"东北风",18,13,34,3.8,1018,6,15,13,16,40],[115.9,28.7,"南昌","江西","南昌","阴",10,73,5,"东北风",14,8,72,0,1020,8,9,6,10,74],[114.3,30.6,"武汉","湖北","武汉","阴",6,70,4,"北风",10,3,88,0,1021,7,8,2,5,90],[113.0,28.2,"长沙","湖南","长沙","小雨",8,78,5,"北风",11,6,66,1.5,1020,6,10,6,8,68],[113.3,23.1,"广州","广东","广州","多云",17,60,8,"东北风",21,14,38,0,1017,12,18,10,18,42],[114.1,22.5,"深圳","广东","深圳","多云",18,62,9,"东北风",22,15,33,0,1016,14,19,12,19,38],[108.3,22.8,"南宁","广西","南宁","阴",15,70,6,"东北风",19,12,52,0,1018,10,11,11,16,55],[110.3,25.3,"桂林","广西","桂林","小雨",11,78,4,"东北风",14,8,40,3.2,1019,5,9,8,11,45],[110.3,20.0,"海口","海南","海口","多云",21,65,8,"东北风",25,17,28,0,1015,16,15,15,23,34],[109.5,18.3,"三亚","海南","三亚","晴",24,55,10,"东北风",27,20,20,0,1014,22,18,16,28,30],[104.1,30.7,"成都","四川","成都","阴",7,78,4,"北风",10,4,55,0,1022,6,7,4,7,58],[106.5,29.6,"重庆","重庆","重庆","小雨",9,82,5,"东北风",12,6,48,2,1020,5,8,7,9,50],[102.7,25.0,"昆明","云南","昆明","晴",13,45,7,"西南风",19,6,30,0,1021,28,13,3,12,38],[106.7,26.6,"贵阳","贵州","贵阳","阴",7,75,5,"东北风",11,3,45,0,1020,7,8,5,7,48],[121.5,25.0,"台北","台湾","台北","小雨",18,80,10,"东北风",21,16,22,4,1016,6,16,16,20,28]]
+};
+// ==DEMO_END==
+
+/* ============ 数据加载与归一化 ============ */
+function normalize(d){
+  let counties=d.counties, provs=d.provinces||[], labels=d.labels||[], bounds=d.bounds||[1000,348];
+  if (d.geoBounds && d.geoCounties){
+    const b=d.geoBounds, spanX=(b[1]-b[0])*DEG, top=mer(b[3]), spanY=top-mer(b[2]);
+    const refW=1000, refH=refW*spanY/spanX;
+    const X=lon=>(lon*DEG-b[0]*DEG)/spanX*refW, Y=lat=>(top-mer(lat))/spanY*refH;
+    bounds=[refW,refH];
+    counties=d.geoCounties.map(r=>[X(r[0]),Y(r[1]),...r.slice(2)]);
+    labels=(d.geoLabels||[]).map(l=>[l[0],X(l[1]),Y(l[2])]);
+    if (d.outline) provs=[['中国',null,[d.outline.map(p=>[X(p[0]),Y(p[1])])]]];
+  }
+  const sel=d.selectableLayers||LAYER_ORDER;
+  return {
+    bounds, counties, provs, labels,
+    layer:(LAYERS[d.layer]?d.layer:'temp'),
+    title:d.title||'全国图层图',
+    time:d.time||'',
+    source:d.source||'',
+    legend:d.legend||null,
+    sel: sel.filter(k=>LAYERS[k]),
+    total:counties.length
+  };
+}
+
+let raw;
+try{ raw=(document.getElementById('wa-data').textContent||'').trim(); }catch(e){ raw=''; }
+let DEMO_OBJ=null;
+try{ DEMO_OBJ=JSON.parse(JSON.stringify(DEMO_JSON)); }catch(e){}
+let DATA;
+if (!raw || raw.indexOf('__WA_DATA__')>=0) { DATA=normalize(DEMO_OBJ||{}); DATA.demo=true; }
+else {
+  try { DATA=normalize(JSON.parse(raw)); }
+  catch(err){ DATA=normalize(DEMO_OBJ||{}); DATA.demo=true; }
+}
+
+/* ============ DOM ============ */
+const wrap=document.getElementById('wrap'), cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const tip=document.getElementById('tip');
+const q=document.getElementById('q'), qc=document.getElementById('qclear'), qm=document.getElementById('qmenu');
+const layerBar=document.getElementById('layers');
+const refW=DATA.bounds[0], refH=DATA.bounds[1];
+let dpr=1, wrapW=1, wrapH=1, fit=1;
+const view={s:1,vx:0,vy:0,init:false};
+let layer=DATA.layer, styles=null, activeIdx=-1, pinned=false, hoverIdx=-1, hoverTimer=null, shownIdx=-1;
+let layerCount=0, selOrder=DATA.sel;
+
+function num(v){ if(v==null) return '--'; const n=Math.round(v*10)/10; return Number.isInteger(n)?String(n):n.toFixed(1); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function hlm(s,kw){ const i=kw?esc(s).toLowerCase().indexOf(kw.toLowerCase()):-1; if(i<0)return esc(s); const t=esc(s); return t.slice(0,i)+'<mark>'+t.slice(i,i+kw.length)+'</mark>'+t.slice(i+kw.length); }
+
+/* ============ 构建样式缓存 ============ */
+function buildStyles(){
+  const L=LAYERS[layer], out=[];
+  let cnt=0;
+  for (const r of DATA.counties){
+    const c=L.color(r);
+    if (c){ cnt++; out.push({core:c, halo:'rgba(0,0,0,0)'}); }
+    else out.push({core:'#334155', halo:'rgba(0,0,0,0)', miss:true});
+  }
+  layerCount=cnt;
+  /* 每帧 halo 用固定低透明度的混色：直接在 draw 里算，这里只存颜色 */
+  styles=out.map(o=>o);
+}
+
+/* ============ 视图 ============ */
+function TL(){ return { ox:(wrapW-refW*view.s)/2+view.vx, oy:(wrapH-refH*view.s)/2+view.vy }; }
+function clampView(){
+  const rx=refW*view.s/2, ry=refH*view.s/2, hw=wrapW/2, hh=wrapH/2;
+  view.vx=Math.max(-hw+60-rx, Math.min(hw-60+rx, view.vx));
+  view.vy=Math.max(-hh+60-ry, Math.min(hh-60+ry, view.vy));
+}
+function setView(s,vx,vy){ view.s=Math.max(fit*0.35, Math.min(fit*24, s)); view.vx=vx; view.vy=vy; clampView(); }
+function zoomAt(mx,my,k){
+  const s0=view.s, t=TL();
+  const rx=(mx-t.ox)/s0, ry=(my-t.oy)/s0;
+  const s1=Math.max(fit*0.35, Math.min(fit*24, s0*k));
+  const t1=(wrapW-refW*s1)/2, t2=(wrapH-refH*s1)/2;
+  setView(s1, mx-t1-rx*s1, my-t2-ry*s1);
+}
+
+/* ============ 绘制 ============ */
+function ringPath(ring){ ctx.beginPath(); ctx.moveTo(ring[0][0],ring[0][1]); for(let i=1;i<ring.length;i++) ctx.lineTo(ring[i][0],ring[i][1]); ctx.closePath(); }
+
+function draw(){
+  const t=TL();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,wrapW,wrapH);
+  ctx.fillStyle='#0a0f1a'; ctx.fillRect(0,0,wrapW,wrapH);
+  /* 极淡的中央氛围光，聚焦地图，不做廉价渐变堆叠 */
+  const g=ctx.createRadialGradient(wrapW/2,wrapH*0.44,wrapH*0.12,wrapW/2,wrapH*0.45,wrapH*0.9);
+  g.addColorStop(0,'rgba(58,84,132,0.10)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,wrapW,wrapH);
+
+  ctx.save();
+  ctx.translate(t.ox,t.oy); ctx.scale(view.s,view.s);
+  /* 省界：暗描边 + 亮描边双层，获得清晰锐利边界 */
+  const fill=DATA.provs;
+  ctx.lineJoin='round';
+  for (const pr of fill) for (const ring of pr[2]){ if(ring.length<3)continue; ringPath(ring); ctx.fillStyle='rgba(52,80,120,0.15)'; ctx.fill(); }
+  for (const pr of fill) for (const ring of pr[2]){ if(ring.length<3)continue; ringPath(ring); ctx.lineWidth=1.8/view.s; ctx.strokeStyle='rgba(4,10,20,0.6)'; ctx.stroke(); }
+  for (const pr of fill) for (const ring of pr[2]){ if(ring.length<3)continue; ringPath(ring); ctx.lineWidth=0.9/view.s; ctx.strokeStyle='rgba(143,180,220,0.62)'; ctx.stroke(); }
+  ctx.restore();
+
+  /* 点位：光晕 + 核心 */
+  const rad=Math.max(1.5, Math.min(4.6, 2.35*Math.pow(view.s/fit,0.45)));
+  const radHalo=rad*2.7;
+  if (!styles) buildStyles();
+  const halfW2=wrapW*0.6, halfH2=wrapH*0.6;
+  for (let i=0;i<DATA.counties.length;i++){
+    const r=DATA.counties[i], o=styles[i];
+    const sx=t.ox+r[0]*view.s, sy=t.oy+r[1]*view.s;
+    if (sx<-halfW2||sx>wrapW+halfW2||sy<-halfH2||sy>wrapH+halfH2) continue;
+    const col=o.core;
+    /* 光晕：外柔光 + 内亮晕 + 核心点，三层克制发光 */
+    ctx.beginPath(); ctx.arc(sx,sy,rad*3.1,0,6.2832);
+    ctx.fillStyle=o.miss?'rgba(51,65,85,0.10)':alphaCol(col,0.10);
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(sx,sy,radHalo,0,6.2832);
+    ctx.fillStyle=o.miss?'rgba(51,65,85,0.18)':alphaCol(col,0.22);
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(sx,sy,o.miss?rad*0.7:rad,0,6.2832);
+    ctx.fillStyle=o.miss?'rgba(51,65,85,0.42)':col;
+    ctx.fill();
+  }
+
+  /* 省名标注（缩放太小时隐藏，避免糊成一团） */
+  if (view.s>=fit*0.8){
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    const fs=Math.max(10,12*view.s/fit);
+    ctx.font='600 '+fs+'px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.shadowColor='rgba(4,10,20,0.9)'; ctx.shadowBlur=2; ctx.shadowOffsetY=1;
+    ctx.fillStyle='#e2ecf8';
+    for (const lb of DATA.labels){
+      const sx=t.ox+lb[1]*view.s, sy=t.oy+lb[2]*view.s;
+      if (sx<0||sx>wrapW||sy<0||sy>wrapH) continue;
+      ctx.fillText(lb[0],sx,sy);
+    }
+    ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+  }
+
+  /* 激活点高亮环 */
+  if (activeIdx>=0 && activeIdx<DATA.counties.length){
+    const r=DATA.counties[activeIdx];
+    const sx=t.ox+r[0]*view.s, sy=t.oy+r[1]*view.s;
+    const rr=radHalo+3;
+    ctx.beginPath(); ctx.arc(sx,sy,rr,0,6.2832);
+    ctx.strokeStyle='rgba(90,200,250,0.35)'; ctx.lineWidth=5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx,sy,rad+2,0,6.2832);
+    ctx.strokeStyle='#5ac8fa'; ctx.lineWidth=1.6; ctx.stroke();
+  }
+}
+
+/* ============ tooltip ============ */
+const FMT={ 6:['气温','°C'],7:['湿度','%'],8:['风','km/h'],9:['风向',''],10:['最高','°'],11:['最低','°'],12:['PM2.5','μg/m³'],13:['降水','mm'],14:['气压','hPa'],15:['能见度','km'],16:['阵风','km/h'],17:['露点','°'],18:['体感','°'],19:['AQI',''] };
+function cell(r,idx,unit){
+  const v=r[idx], u=unit||FMT[idx][1]||'';
+  if (idx===9) return '<div class="g"><i>风向</i><b>'+(v?esc(v):'--')+'</b></div>';
+  if (idx===8) return '<div class="g"><i>风</i><b>'+num(v)+(v==null?'':(' '+u))+(r[9]?(' '+esc(r[9])):'')+'</b></div>';
+  return '<div class="g"><i>'+FMT[idx][0]+'</i><b>'+num(v)+(v==null?'':' '+u)+'</b></div>';
+}
+function showTip(idx){
+  const r=DATA.counties[idx], L=LAYERS[layer];
+  activeIdx=idx; shownIdx=idx;
+  const v=L.get(r);
+  tip.innerHTML =
+    '<div class="head"><span class="n">'+esc(r[2])+'</span>'+(pinned?'<span class="pin">已固定</span>':'')+'</div>'+
+    '<div class="meta">'+esc(r[3])+(r[4]&&r[4]!==r[2]?' · '+esc(r[4]):'')+'</div>'+
+    '<div class="wx">'+esc(r[5]==null?'未知':r[5])+'</div>'+
+    '<div class="main"><span class="v">'+(v==null?'--':num(v))+'</span><span class="u">'+(L.unit||'')+'</span></div>'+
+    '<div class="grid">'+
+      cell(r,18,'°')+cell(r,7,'%')+
+      cell(r,8,'')+
+      cell(r,13,' mm')+cell(r,14,' hPa')+
+      cell(r,15,' km')+cell(r,16,' km/h')+
+      cell(r,17,'°')+cell(r,10,'°')+
+      cell(r,11,'°')+cell(r,12,'')+
+    '</div>'+
+    '<div class="mini">AQI '+(r[19]==null?'--':r[19])+(r[12]==null?': PM2.5 --':(' · PM2.5 '+num(r[12])+' μg/m³'))+'</div>';
+  tip.style.display='block';
+  /* 定位：贴近点位，视口内自动夹紧 */
+  const t=TL();
+  const sx=t.ox+r[0]*view.s, sy=t.oy+r[1]*view.s;
+  const tw=tip.offsetWidth, th=tip.offsetHeight;
+  let x=sx+16, y=sy-th-12;
+  if (y<8) y=sy+16;
+  x=Math.max(8,Math.min(wrapW-tw-8,x));
+  y=Math.max(8,Math.min(wrapH-th-8,y));
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+  draw();
+}
+function hideTip(){ clearTimeout(hoverTimer); activeIdx=-1; shownIdx=-1; tip.style.display='none'; draw(); }
+
+/* ============ 命中检测 ============ */
+function pick(mx,my){
+  const t=TL(), thr=26, thr2=thr*thr;
+  let best=-1,bd=thr2;
+  for (let i=0;i<DATA.counties.length;i++){
+    const r=DATA.counties[i];
+    const dx=t.ox+r[0]*view.s-mx, dy=t.oy+r[1]*view.s-my, d2=dx*dx+dy*dy;
+    if (d2<bd){ bd=d2; best=i; }
+  }
+  return best;
+}
+
+/* ============ 图层切换 ============ */
+function renderLayers(){
+  layerBar.innerHTML='';
+  selOrder.forEach(k=>{
+    const b=document.createElement('button');
+    b.className='pill'+(k===layer?' on':'');
+    b.textContent=LAYERS[k].title;
+    b.onclick=()=>setLayer(k);
+    layerBar.appendChild(b);
+  });
+}
+function setLayer(k){
+  if (!LAYERS[k]) return;
+  layer=k;
+  styles=null;
+  document.querySelectorAll('.pill').forEach(b=>b.classList.toggle('on', b.textContent===LAYERS[k].title));
+  renderLegend();
+  document.getElementById('layerBadge').textContent=LAYERS[k].title;
+  document.title=LAYERS[k].title+' · 天气 Atlas';
+  hideTip(); draw();
+}
+
+/* ============ 图例 ============ */
+function renderLegend(){
+  const L=LAYERS[layer];
+  let lg=L.legend;
+  if (DATA.legend) lg={...lg, ...DATA.legend};
+  const stopColors = lg.type==='ramp' ? lg.stops.map(s=>s[1]) : lg.colors;
+  const stopN=stopColors.length;
+  let css;
+  if (lg.type==='ramp') css='linear-gradient(90deg,'+stopColors.map((c,i)=>c+' '+(i/(stopN-1)*100)+'%').join(',')+')';
+  else css='linear-gradient(90deg,'+stopColors.map((c,i)=>c+' '+((i)/stopN*100)+'%,'+c+' '+((i+1)/stopN*100)+'%').join(',')+')';
+  document.getElementById('band').style.background=css;
+  document.getElementById('ltName').textContent=L.title+(L.unit?' ('+L.unit+')':'');
+  document.getElementById('ltRange').textContent=lg.range||'';
+  document.getElementById('lmin').textContent=lg.min||'';
+  document.getElementById('lmax').textContent=lg.max||'';
+  const tk=document.getElementById('ticks');
+  let th='';
+  (lg.ticks||[]).forEach(p=>{ th+='<span class="tick" style="left:'+(p[0]*100)+'%"></span><span class="tl" style="left:'+(p[0]*100)+'%">'+esc(p[1])+'</span>'; });
+  tk.innerHTML=th;
+  document.getElementById('lcount').textContent=layerCount+' / '+DATA.total+' 个区县有该图层数据'+(DATA.demo?' · 当前为示例数据，打开后由 __WA_DATA__ 注入真实数据':'');
+}
+
+/* ============ 搜索 ============ */
+let qMatches=[];
+function doSearch(){
+  const kw=q.value.trim();
+  if (!kw){ qm.classList.remove('show'); qc.classList.remove('show'); qMatches=[]; return; }
+  qc.classList.add('show');
+  qMatches=[];
+  for (let i=0;i<DATA.counties.length && qMatches.length<9;i++){
+    const r=DATA.counties[i];
+    if (r[2].indexOf(kw)>=0 || String(r[3]).indexOf(kw)>=0 || String(r[4]).indexOf(kw)>=0) qMatches.push(i);
+  }
+  const items=qMatches;
+  if (!items.length){ qm.innerHTML='<div class="qnone">无匹配区县</div>'; qm.classList.add('show'); return; }
+  qm.innerHTML=items.map(i=>'<div class="qitem" data-i="'+i+'"><span class="n">'+hlm(DATA.counties[i][2],kw)+'</span><span class="p">'+esc(DATA.counties[i][3])+'</span></div>').join('');
+  qm.classList.add('show');
+}
+function flyTo(i){
+  cancelAnim();
+  const r=DATA.counties[i];
+  const sT=Math.max(view.s, fit*3);
+  const from={s:view.s,vx:view.vx,vy:view.vy};
+  const tx=(wrapW-refW*sT)/2, ty=(wrapH-refH*sT)/2;
+  const to={s:sT,vx:wrapW/2-tx-r[0]*sT, vy:wrapH/2-ty-r[1]*sT};
+  const t0=performance.now(), dur=380;
+  const ease=t=>1-Math.pow(1-t,3);
+  function step(now){
+    const k=Math.min(1,(now-t0)/dur);
+    const e=ease(k);
+    setView(from.s+(to.s-from.s)*e, from.vx+(to.vx-from.vx)*e, from.vy+(to.vy-from.vy)*e);
+    draw();
+    if (k<1) _flyRAF=requestAnimationFrame(step); else _flyRAF=0;
+  }
+  _flyRAF=requestAnimationFrame(step);
+  likePinned(i);
+}
+function likePinned(i){
+  clearTimeout(hoverTimer);
+  pinned=true; activeIdx=i; shownIdx=i; hoverIdx=i;
+  showTip(i);
+}
+function closeQ(){
+  qm.classList.remove('show');
+  q.value='';
+  qc.classList.remove('show');
+  qMatches=[];
+}
+
+/* ============ 交互 ============ */
+const ptrs=new Map();
+let dragFrom=null, dragMoved=0, dragging=false, lastPinch=0;
+
+function evXY(e){ const r=wrap.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; }
+
+cv.addEventListener('pointerdown',e=>{
+  cancelAnim();
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  dragFrom=[e.clientX,e.clientY]; dragMoved=0; dragging=false;
+  clearTimeout(hoverTimer);
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove',e=>{
+  const [mx,my]=evXY(e);
+  if (ptrs.has(e.pointerId)){
+    const [px0,py0]=ptrs.get(e.pointerId);
+    const dx=e.clientX-px0, dy=e.clientY-py0;
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    dragMoved+=Math.abs(dx)+Math.abs(dy);
+    if (dragMoved>4){ dragging=true; cv.classList.add('drag'); pinned=false; }
+    if (ptrs.size===1 && dragging){
+      clearTimeout(hoverTimer); hideTip();
+      setView(view.s, view.vx+dx, view.vy+dy);
+      draw();
+    } else if (ptrs.size===2){
+      const p=[...ptrs.values()];
+      const d0=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);
+      if (lastPinch>0 && d0>0){
+        const [mx2,my2]=evXY(e);
+        zoomAt(mx2,my2,d0/lastPinch);
+        draw();
+      }
+      lastPinch=d0;
+      clearTimeout(hoverTimer); hideTip();
+    }
+    return;
+  }
+  /* 纯悬停 */
+  if (ptrs.size===0 && !dragging){
+    const i=pinned?activeIdx:pick(mx,my);
+    cv.classList.toggle('zoom', i>=0);
+    hoverIdx=i;
+    if (pinned){
+      if (hoverTimer){ clearTimeout(hoverTimer); hoverTimer=null; }
+      hoverIdx=activeIdx;
+      return;
+    }
+    clearTimeout(hoverTimer);
+    if (i<0){ if (shownIdx>=0){ hideTip(); } return; }
+    if (i!==shownIdx){ hideTipOnce(); }
+    hoverTimer=setTimeout(()=>{ hoverTimer=null; if (!pinned && !dragging && hoverIdx===i) showTip(i); }, 600);
+  }
+});
+function hideTipOnce(){ activeIdx=-1; shownIdx=-1; tip.style.display='none'; draw(); }
+cv.addEventListener('pointerup',e=>{
+  const wasDrag=dragging;
+  ptrs.delete(e.pointerId);
+  cv.classList.remove('drag');
+  if (ptrs.size===0) lastPinch=0;
+  if (!wasDrag && ptrs.size===0 && dragMoved<=4){
+    const [mx,my]=evXY(e);
+    clearTimeout(hoverTimer);
+    const i=pick(mx,my);
+    if (i>=0){ pinned=true; showTip(i); }
+    else if (pinned){ pinned=false; hideTip(); }
+  }
+  dragging=false; dragFrom=null;
+});
+cv.addEventListener('pointerleave',e=>{
+  if (ptrs.size===0 && !pinned && !dragging){
+    clearTimeout(hoverTimer); hoverTimer=null;
+    if (shownIdx>=0) hideTip();
+  }
+});
+cv.addEventListener('pointercancel',e=>{ ptrs.delete(e.pointerId); dragging=false; cv.classList.remove('drag'); });
+cv.addEventListener('dblclick',e=>{
+  if (e.pointerType==='touch') return;
+  const [mx,my]=evXY(e);
+  zoomAt(mx,my,1.8); draw();
+});
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const [mx,my]=evXY(e);
+  const k=e.deltaY<0?1.12:1/1.12;
+  zoomAt(mx,my,k); draw();
+},{passive:false});
+window.addEventListener('keydown',e=>{
+  if (e.key==='Escape'){
+    if (qm.classList.contains('show')) closeQ();
+    else if (pinned){ pinned=false; hideTip(); }
+  }
+});
+window.addEventListener('resize',resize);
+
+let _flyRAF=0;
+function cancelAnim(){ if(_flyRAF){ cancelAnimationFrame(_flyRAF); _flyRAF=0; } }
+
+/* ============ 尺寸 ============ */
+function resize(){
+  const r=wrap.getBoundingClientRect();
+  wrapW=Math.max(100,r.width); wrapH=Math.max(100,r.height);
+  dpr=Math.min(3,window.devicePixelRatio||1);
+  cv.width=Math.round(wrapW*dpr); cv.height=Math.round(wrapH*dpr);
+  fit=Math.max(0.02,Math.min((wrapW-48)/refW,(wrapH-48)/refH));
+  if (!view.init){ view.s=fit; view.vx=0; view.vy=0; view.init=true; }
+  else view.s=Math.max(fit*0.35,Math.min(fit*24,view.s));
+  clampView();
+  draw();
+}
+
+/* ============ 工具栏 ============ */
+document.getElementById('zoomIn').onclick=()=>{ zoomAt(wrapW/2,wrapH/2,1.25); draw(); };
+document.getElementById('zoomOut').onclick=()=>{ zoomAt(wrapW/2,wrapH/2,1/1.25); draw(); };
+document.getElementById('reset').onclick=()=>{ cancelAnim(); view.s=fit; view.vx=0; view.vy=0; clampView(); if(pinned){ pinned=false; hideTip(); } else { draw(); } };
+q.addEventListener('input',doSearch);
+qc.addEventListener('click',()=>{ closeQ(); });
+qm.addEventListener('click',e=>{
+  const it=e.target.closest('.qitem');
+  if (it){ flyTo(parseInt(it.dataset.i,10)); closeQ(); }
+});
+q.addEventListener('keydown',e=>{
+  if (e.key==='Enter' && qMatches.length){ flyTo(qMatches[0]); closeQ(); e.preventDefault(); }
+  if (e.key==='ArrowDown'){ const sels=qm.querySelectorAll('.qitem'); const cur=qm.querySelector('.sel'); let n=(cur?[...sels].indexOf(cur):-1)+1; if(n>=sels.length)n=0; sels.forEach(x=>x.classList.remove('sel')); if(sels[n]){ sels[n].classList.add('sel'); sels[n].scrollIntoView({block:'nearest'}); } e.preventDefault(); }
+  if (e.key==='ArrowUp'){ const sels=qm.querySelectorAll('.qitem'); const cur=qm.querySelector('.sel'); let n=(cur?[...sels].indexOf(cur):sels.length)-1; if(n<0)n=sels.length-1; sels.forEach(x=>x.classList.remove('sel')); if(sels[n]){ sels[n].classList.add('sel'); sels[n].scrollIntoView({block:'nearest'}); } e.preventDefault(); }
+});
+q.addEventListener('focus',()=>{ if(q.value.trim()) doSearch(); });
+document.addEventListener('click',e=>{ if(!e.target.closest('.tools')) qm.classList.remove('show'); });
+
+/* ============ 初始化 ============ */
+function initUI(){
+  document.getElementById('title').textContent=DATA.title;
+  document.getElementById('layerBadge').textContent=LAYERS[layer].title;
+  document.getElementById('subtitle').textContent='天气 Atlas · '+(DATA.demo?'示例数据 · 替换 __WA_DATA__ 注入真实数据':((DATA.time?('数据时间 '+DATA.time+' · '):'')+(DATA.source?('来源 '+DATA.source):'')))+' · '+DATA.total+' 个区县';
+  document.getElementById('stats').innerHTML='<b>'+DATA.total+'</b> 个区县<br><span id="statCnt"></span>';
+  document.getElementById('statCnt').textContent=selOrder.length+' 个图层可选';
+  document.title=LAYERS[layer].title+' · 天气 Atlas';
+  renderLayers();
+  buildStyles();
+  renderLegend();
+  resize();
+}
+initUI();
+})();
+</script>
+</body>
+</html>

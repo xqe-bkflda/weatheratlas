@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>天气 Atlas · 台风路径</title>
+<style>
+:root{
+  --bg:#0a0f1a; --bg2:#0d1424;
+  --card:#121a2b; --card2:#17223a;
+  --line:#1f2c47; --line2:#2b3d63;
+  --text:#e7eefb; --muted:#8fa3bf; --dim:#5a6c8c;
+  --accent:#5ac8fa; --accent2:#34aadc;
+  --good:#2fd47e; --warn:#ffd23f; --bad:#ff5d73;
+  --td:#3fa9f5; --ts:#2fd47e; --sts:#ffd23f; --ty:#ff8c1a; --sty:#ff3b52; --sp:#b44bf2;
+  --r:14px; --shadow:0 8px 28px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(120% 90% at 50% -12%, #0e1830 0%, var(--bg) 58%);
+  color:var(--text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- header ---------- */
+header{
+  height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(18,26,43,.9),rgba(10,15,26,.65));
+  backdrop-filter:blur(8px);position:relative;z-index:30;
+}
+.logo{width:26px;height:26px;border-radius:9px;flex:none;
+  background:conic-gradient(from 210deg,#5ac8fa,#7a5cff,#5ac8fa);
+  box-shadow:0 0 12px rgba(90,200,250,.35);position:relative}
+.logo::after{content:"";position:absolute;inset:4px;border-radius:6px;background:var(--bg)}
+.brand{font-weight:700;font-size:15px;letter-spacing:.3px}
+.brand b{color:var(--accent);font-weight:700}
+.tag{font-size:11px;color:var(--muted);padding:3px 9px;border:1px solid var(--line2);
+  border-radius:999px;background:rgba(90,200,250,.07);display:inline-flex;align-items:center;gap:5px}
+.tag i{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.hmeta{margin-left:auto;font-size:11px;color:var(--dim)}
+
+/* ---------- layout ---------- */
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;height:calc(100vh - 52px);min-height:0}
+body.annual main{grid-template-columns:306px minmax(0,1fr)}
+
+/* ---------- sidebar ---------- */
+aside{
+  display:none;flex-direction:column;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--r);overflow:hidden;min-height:0;
+}
+body.annual aside{display:flex}
+.side-head{padding:12px 14px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.side-head h2{font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px}
+.side-head h2 em{width:6px;height:6px;border-radius:2px;background:linear-gradient(135deg,var(--accent),#7a5cff);box-shadow:0 0 8px rgba(90,200,250,.6)}
+.cnt{font-size:11px;color:var(--dim);background:var(--bg2);padding:1px 8px;border-radius:999px}
+#tyList{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:7px;min-height:0;flex:1}
+#tyList::-webkit-scrollbar{width:6px}
+#tyList::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px}
+.ty-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;
+  border:1px solid transparent;background:var(--bg2);cursor:pointer;transition:border-color .15s,background .15s;
+  text-align:left;width:100%;
+}
+.ty-item:hover{border-color:var(--line2);background:var(--card2)}
+.ty-item.active{border-color:rgba(90,200,250,.55);background:rgba(90,200,250,.08);
+  box-shadow:0 0 0 1px rgba(90,200,250,.25),0 0 14px rgba(90,200,250,.12)}
+.ty-str{width:5px;height:34px;border-radius:3px;flex:none}
+.ty-body{flex:1;min-width:0}
+.ty-name{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.ty-name .en{font-size:10px;color:var(--dim);font-weight:400;letter-spacing:.5px}
+.ty-name.retired .cn{text-decoration:line-through;text-decoration-thickness:1.5px;opacity:.75}
+.ty-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.st{font-size:10px;padding:1px 7px;border-radius:999px;flex:none;white-space:nowrap}
+.st-active{color:#c9f5dd;background:rgba(47,212,126,.14);border:1px solid rgba(47,212,126,.35)}
+.st-stopped{color:#c7d4e8;background:rgba(143,163,191,.12);border:1px solid rgba(143,163,191,.3)}
+.st-retired{color:#e3d5ff;background:rgba(180,75,242,.13);border:1px solid rgba(180,75,242,.4);text-decoration:line-through}
+.st-unknown{color:#c7d4e8;background:rgba(143,163,191,.12);border:1px solid rgba(143,163,191,.3)}
+.empty{padding:26px 12px;text-align:center;color:var(--dim);font-size:12px}
+
+/* ---------- map panel ---------- */
+#stage{position:relative;min-height:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+  background:linear-gradient(200deg,#0c1430 0%,#0a1122 55%,#0a0f1a 100%);box-shadow:var(--shadow)}
+#waCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 0 60px rgba(4,8,20,.55),inset 0 0 2px rgba(90,200,250,.14);border-radius:var(--r)}
+
+.chip-float{
+  position:absolute;display:flex;align-items:center;gap:7px;border-radius:10px;z-index:5;
+  background:rgba(13,20,36,.72);border:1px solid var(--line2);backdrop-filter:blur(6px);padding:6px 10px;
+}
+#modeChip{top:12px;left:12px;font-size:12px}
+#modeChip b{color:var(--accent);font-weight:600}
+#legend{top:12px;right:12px;gap:9px;max-width:70%;flex-wrap:wrap;justify-content:flex-end}
+.lg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.lg i{width:9px;height:9px;border-radius:3px;flex:none;box-shadow:0 0 6px currentColor}
+.lg .n{color:var(--dim);font-size:10px}
+.lg.off{opacity:.35}
+
+#hint{position:absolute;right:12px;bottom:96px;font-size:10.5px;color:var(--dim);z-index:5;
+  background:rgba(13,20,36,.6);padding:3px 9px;border-radius:7px;border:1px solid rgba(31,44,71,.6);pointer-events:none}
+
+/* ---------- HUD controls ---------- */
+#hud{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;border-radius:12px;
+  background:rgba(13,20,36,.78);border:1px solid var(--line2);backdrop-filter:blur(10px);
+  box-shadow:0 6px 24px rgba(0,0,0,.4);padding:10px 12px 9px;display:flex;flex-direction:column;gap:8px}
+#timeline{display:flex;align-items:center;gap:10px}
+#timeCur{font-size:12px;color:var(--accent);font-weight:600;min-width:96px}
+#timeTot{font-size:11px;color:var(--dim);min-width:96px;text-align:right}
+#slider{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;outline:none;
+  background:linear-gradient(90deg,var(--accent) var(--p,0%),var(--line2) var(--p,0%));cursor:pointer}
+#slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  background:#eaf6ff;border:3px solid var(--accent);box-shadow:0 0 10px rgba(90,200,250,.7);margin-top:-5px}
+#slider::-webkit-slider-runnable-track{height:4px;background:transparent}
+#slider::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#eaf6ff;border:2px solid var(--accent);box-shadow:0 0 10px rgba(90,200,250,.7)}
+#slider::-moz-range-track{height:4px;background:transparent}
+#control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#btnPlay{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--accent),#3e9fdd);color:#06121f;font-size:14px;
+  box-shadow:0 2px 14px rgba(90,200,250,.5),inset 0 0 0 1px rgba(255,255,255,.25)}
+#btnPlay:active{transform:scale(.94)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;flex:none}
+.seg button{padding:5px 10px;font-size:11px;color:var(--muted);transition:all .15s}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button.on{background:rgba(90,200,250,.14);color:var(--accent)}
+.ico{border:1px solid var(--line2);border-radius:8px;min-width:32px;height:30px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);flex:none}
+.ico.on{background:rgba(90,200,250,.14);color:var(--accent);border-color:rgba(90,200,250,.45);box-shadow:0 0 8px rgba(90,200,250,.2)}
+#yearChips{display:flex;gap:6px;flex:none}
+.yc{font-size:11.5px;padding:5px 11px;border-radius:8px;border:1px solid var(--line2);color:var(--muted);transition:all .15s}
+.yc.on{color:#eaf6ff;background:linear-gradient(135deg,rgba(90,200,250,.22),rgba(122,92,255,.18));border-color:rgba(90,200,250,.5);
+  box-shadow:0 0 10px rgba(90,200,250,.18)}
+#btnList{display:none}
+.spacer{flex:1}
+
+/* ---------- tooltip / detail / toast ---------- */
+#tooltip{position:fixed;z-index:60;pointer-events:none;opacity:0;transition:opacity .12s;
+  background:rgba(16,24,42,.94);border:1px solid var(--line2);border-radius:10px;padding:8px 10px;min-width:170px;
+  box-shadow:var(--shadow);font-size:11.5px}
+#tooltip .t-name{font-weight:700;font-size:12.5px;margin-bottom:5px;display:flex;align-items:center;gap:6px}
+#tooltip .t-rows{display:grid;grid-template-columns:auto auto;gap:2px 10px;color:var(--muted)}
+#tooltip .t-rows b{color:var(--text);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#detail{position:fixed;z-index:55;width:320px;max-height:calc(100vh - 24px);overflow-y:auto;
+  right:16px;top:68px;border-radius:14px;border:1px solid var(--line2);
+  background:linear-gradient(180deg,rgba(22,32,55,.97),rgba(13,20,36,.97));backdrop-filter:blur(12px);
+  box-shadow:var(--shadow);transform:translateX(calc(100% + 24px));transition:transform .28s cubic-bezier(.2,.8,.25,1)}
+#detail.open{transform:none}
+.d-head{display:flex;align-items:center;gap:8px;padding:14px 14px 8px;flex-wrap:wrap}
+.d-head .cn{font-size:20px;font-weight:700;letter-spacing:1px}
+.d-head .en{font-size:10px;color:var(--dim);letter-spacing:1px;margin-left:6px}
+.d-close{margin-left:auto;width:26px;height:26px;border-radius:8px;color:var(--muted);font-size:15px;
+  border:1px solid var(--line2);display:flex;align-items:center;justify-content:center}
+.d-close:hover{color:var(--text);border-color:var(--muted)}
+.d-bar{display:flex;height:6px;margin:4px 14px 10px;border-radius:3px;overflow:hidden}
+.d-bar i{flex:1}
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 14px 12px}
+.d-item{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.d-item label{display:block;font-size:10px;color:var(--dim);margin-bottom:3px}
+.d-item b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.d-item .u{font-size:10px;color:var(--muted);margin-left:3px}
+.d-circle{padding:0 14px 12px;font-size:11.5px;color:var(--muted)}
+.d-circle b{color:var(--text)}
+.d-actions{padding:0 14px 14px;display:flex;gap:8px}
+.btn-pri{flex:1;padding:8px;border-radius:9px;font-size:12px;font-weight:600;color:#06121f;
+  background:linear-gradient(135deg,var(--accent),#3e9fdd);box-shadow:0 2px 10px rgba(90,200,250,.4)}
+.btn-pri:active{transform:scale(.97)}
+.btn-ghost{flex:1;padding:8px;border-radius:9px;font-size:12px;color:var(--muted);border:1px solid var(--line2)}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);z-index:80;
+  background:rgba(20,28,48,.96);border:1px solid rgba(255,93,115,.5);color:#ffd9de;border-radius:10px;
+  padding:8px 14px;font-size:12px;opacity:0;transition:all .25s;pointer-events:none;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+/* ---------- mobile ---------- */
+@media (max-width:820px){
+  header{height:48px}
+  .hmeta{display:none}
+  main{grid-template-columns:minmax(0,1fr) !important;padding:8px;height:calc(100vh - 48px)}
+  aside{position:fixed;left:0;top:48px;bottom:0;width:min(320px,84vw);z-index:50;border-radius:0;
+    border-right:1px solid var(--line2);transform:translateX(-102%);transition:transform .26s cubic-bezier(.2,.8,.25,1);
+    background:rgba(13,20,36,.96);backdrop-filter:blur(12px)}
+  aside.open{transform:none}
+  #btnList{display:flex}
+  #backdrop{position:fixed;inset:0;background:rgba(4,8,18,.5);z-index:49;opacity:0;pointer-events:none;transition:opacity .2s}
+  #backdrop.show{opacity:1;pointer-events:auto}
+  #detail{left:10px;right:10px;top:auto;bottom:10px;width:auto;transform:translateY(calc(100% + 20px));max-height:52vh}
+  #detail.open{transform:none}
+  #modeChip{top:8px;left:8px;font-size:11px;padding:5px 8px}
+  #legend{top:8px;right:8px}
+  #hint{display:none}
+  #hud{left:8px;right:8px;bottom:8px}
+  #timeCur,#timeTot{min-width:0}
+  .spacer{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo"></span>
+  <span class="brand">天气<b>Atlas</b></span>
+  <span class="tag"><i></i>台风路径</span>
+  <span class="hmeta num" id="hmeta">—</span>
+</header>
+
+<main id="layout">
+  <div id="backdrop"></div>
+
+  <aside id="sidePanel">
+    <div class="side-head">
+      <h2><em></em>台风清单</h2><span class="cnt" id="sideCnt">0</span>
+    </div>
+    <div id="tyList"></div>
+  </aside>
+
+  <section id="stage">
+    <canvas id="waCanvas"></canvas>
+    <div class="chip-float" id="modeChip"></div>
+    <div class="chip-float" id="legend"></div>
+    <div id="hint">空格 播放/暂停 · 点击轨迹点查看详情 · 拖动进度条</div>
+    <div id="hud">
+      <div id="timeline">
+        <span class="num" id="timeCur">--</span>
+        <input type="range" id="slider" min="0" max="1000" step="1" value="0" aria-label="时间轴">
+        <span class="num" id="timeTot">--</span>
+      </div>
+      <div id="control">
+        <button id="btnList" class="ico" title="台风清单">☰</button>
+        <button id="btnPlay" title="播放 / 暂停"><span id="playIco">▶</span></button>
+        <div id="yearChips"></div>
+        <span class="spacer"></span>
+        <button id="btnLoop" class="ico on" title="循环播放">↻</button>
+        <div class="seg" id="speedGroup">
+          <button data-k="0.5" title="半速">0.5×</button>
+          <button data-k="1" class="on" title="常速">1×</button>
+          <button data-k="2" title="二倍速">2×</button>
+          <button data-k="4" title="四倍速">4×</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="detail">
+  <div class="d-head">
+    <span><span class="cn" id="dCn">—</span><span class="en" id="dEn"></span></span>
+    <span class="st" id="dStatus">—</span>
+    <span class="st" id="dLvl" style="border:none;padding:0">—</span>
+    <button class="d-close" id="dClose">×</button>
+  </div>
+  <div class="d-bar" id="dBar"></div>
+  <div class="d-grid">
+    <div class="d-item"><label>时间</label><b class="num" id="dTime">—</b></div>
+    <div class="d-item"><label>强度等级</label><b id="dLevel">—</b></div>
+    <div class="d-item"><label>中心位置</label><b class="num" id="dPos">—</b></div>
+    <div class="d-item"><label>移速</label><b class="num" id="dSpeed">—<span class="u">km/h</span></b></div>
+    <div class="d-item"><label>近中心最大风速</label><b class="num" id="dWind">—</b></div>
+    <div class="d-item"><label>中心气压</label><b class="num" id="dPr">—</b></div>
+  </div>
+  <div class="d-circle" id="dCircle"></div>
+  <div class="d-actions">
+    <button class="btn-pri" id="dLocate">定位该台风</button>
+    <button class="btn-ghost" id="dFollow">跟随播放</button>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+<div id="toast"></div>
+
+<!-- 数据占位符：天气 Atlas App 将替换为完整 JSON（schema 见 typhoon-template.md） -->
+<script id="wa-data" type="application/json">__WA_DATA__</script>
+
+<script>
+'use strict';
+/* ================================================================
+   台风轨迹图（动态） · 天气 Atlas 模板
+   纯 HTML+CSS+Canvas+JS，无任何外部依赖。
+   单台风/全年两种模式由数据自动判别。
+   ================================================================ */
+
+/* ---------- 内置演示数据（占位符未被替换时使用） ---------- */
+const DEMO_DATA = {
+  meta: { title: "2023年西北太平洋台风路径（示例数据）", source: "DEMO", windUnit: "m/s" },
+  mode: "annual",
+  currentYear: 2023,
+  availableYears: [2023, 2022],
+  selectedYear: 2023,
+  map: {
+    name: "中国东部及西北太平洋",
+    bounds: { minLon: 105, maxLon: 142, minLat: 12, maxLat: 45 },
+    rings: [
+      { pts: [
+        [107.8,21.55],[108.5,21.62],[109.6,21.72],[110.15,20.32],[110.65,20.42],[110.62,21.18],
+        [111.1,21.55],[111.9,21.85],[112.6,22.05],[113.5,22.15],[114.2,22.55],[114.75,22.8],
+        [115.5,23.15],[116.35,23.42],[117.15,23.55],[118.05,23.68],[118.75,24.35],[119.15,25.1],
+        [119.6,25.65],[120.1,26.2],[120.75,26.7],[121.25,27.75],[121.6,28.55],[122.0,29.75],
+        [122.3,30.65],[121.9,31.6],[121.3,32.15],[120.25,32.8],[119.6,33.9],[119.1,34.8],
+        [119.6,35.85],[120.35,36.3],[121.15,37.3],[121.1,37.8],[121.75,38.15],[122.35,37.9],
+        [121.85,38.85],[121.4,39.55],[121.2,40.1],[120.3,40.6],[119.5,40.65],[118.6,39.9],
+        [118.2,39.1],[117.8,38.7],[118.1,38.0],[117.55,38.25],[117.9,37.45],[118.9,37.8],
+        [119.3,37.35],[119.85,37.0],[120.0,36.6],[119.5,36.2],[118.9,35.9],[119.2,34.6]
+      ], ll: true, fill: "rgba(36,52,88,.32)", stroke: "rgba(110,170,255,.55)", width: 1.2 },
+      { pts: [
+        [121.5,25.3],[121.8,25.15],[121.95,24.8],[122.05,24.2],[121.95,23.6],[121.6,23.05],
+        [121.15,22.6],[120.9,22.25],[120.55,22.85],[120.35,23.6],[120.25,24.35],[120.55,24.95],[121.05,25.3]
+      ], ll: true, fill: "rgba(36,52,88,.55)", stroke: "rgba(110,170,255,.5)", width: 1 },
+      { pts: [
+        [109.05,19.6],[109.75,19.4],[110.45,19.35],[110.9,19.75],[111.05,19.95],[110.75,20.05],
+        [110.45,20.3],[110.05,20.25],[109.55,19.85],[109.15,19.75]
+      ], ll: true, fill: "rgba(36,52,88,.55)", stroke: "rgba(110,170,255,.5)", width: 1 },
+      { pts: [
+        [121.05,18.55],[120.85,17.55],[120.5,16.6],[120.2,15.85],[120.6,15.1],[121.45,14.6],
+        [122.55,16.25],[122.5,17.45],[122.0,18.35],[121.55,18.7]
+      ], ll: true, fill: "rgba(36,52,88,.4)", stroke: "rgba(110,170,255,.4)", width: 1 }
+    ]
+  },
+  typhoons: [
+    { id: "2023-05", cn: "杜苏芮", en: "DOKSURI", year: 2023, status: "retired",
+      points: [
+        { t: "2023-07-24T08:00:00+08:00", lon: 127.3, lat: 17.9, v: 20, p: 1002, lvl: 0, circles: [{level:7,km:150},{level:10,km:50}] },
+        { t: "2023-07-24T20:00:00+08:00", lon: 127.1, lat: 18.4, v: 25, p: 998,  lvl: 1, circles: [{level:7,km:180},{level:10,km:60}] },
+        { t: "2023-07-25T08:00:00+08:00", lon: 127.2, lat: 19.2, v: 28, p: 992,  lvl: 2, circles: [{level:7,km:220},{level:10,km:80}] },
+        { t: "2023-07-25T20:00:00+08:00", lon: 126.6, lat: 20.1, v: 30, p: 985,  lvl: 2, circles: [{level:7,km:260},{level:10,km:100},{level:12,km:40}] },
+        { t: "2023-07-26T08:00:00+08:00", lon: 125.8, lat: 21.0, v: 35, p: 975,  lvl: 3, circles: [{level:7,km:280},{level:10,km:110},{level:12,km:50}] },
+        { t: "2023-07-26T20:00:00+08:00", lon: 125.0, lat: 21.9, v: 38, p: 968,  lvl: 3, circles: [{level:7,km:300},{level:10,km:120},{level:12,km:55}] },
+        { t: "2023-07-27T08:00:00+08:00", lon: 124.6, lat: 22.8, v: 42, p: 958,  lvl: 4, circles: [{level:7,km:320},{level:10,km:130},{level:12,km:60}] },
+        { t: "2023-07-27T20:00:00+08:00", lon: 124.3, lat: 23.5, v: 45, p: 952,  lvl: 4 },
+        { t: "2023-07-28T08:00:00+08:00", lon: 123.9, lat: 24.0, v: 48, p: 945,  lvl: 4, circles: [{level:7,km:340},{level:10,km:140},{level:12,km:65}] },
+        { t: "2023-07-28T12:00:00+08:00", lon: 123.6, lat: 24.2, v: 50, p: 938,  lvl: 5, circles: [{level:7,km:350},{level:10,km:150},{level:12,km:70}] },
+        { t: "2023-07-28T18:00:00+08:00", lon: 123.0, lat: 24.6, v: 52, p: 928,  lvl: 5, circles: [{level:7,km:360},{level:10,km:160},{level:12,km:75}] },
+        { t: "2023-07-29T00:00:00+08:00", lon: 122.2, lat: 25.0, v: 52, p: 925,  lvl: 5 },
+        { t: "2023-07-29T06:00:00+08:00", lon: 121.2, lat: 25.4, v: 50, p: 930,  lvl: 5 },
+        { t: "2023-07-29T12:00:00+08:00", lon: 119.9, lat: 25.5, v: 45, p: 945,  lvl: 4, circles: [{level:7,km:320},{level:10,km:140},{level:12,km:65}] },
+        { t: "2023-07-29T18:00:00+08:00", lon: 118.8, lat: 25.45, v: 40, p: 958, lvl: 4 },
+        { t: "2023-07-30T00:00:00+08:00", lon: 117.8, lat: 25.35, v: 33, p: 970, lvl: 3, circles: [{level:7,km:280},{level:10,km:110},{level:12,km:50}] },
+        { t: "2023-07-30T06:00:00+08:00", lon: 117.0, lat: 25.5, v: 28, p: 978,  lvl: 3 },
+        { t: "2023-07-30T08:00:00+08:00", lon: 116.7, lat: 25.6, v: 25, p: 982,  lvl: 2 },
+        { kind: "fc", t: "2023-07-30T14:00:00+08:00", lon: 116.1, lat: 26.0, v: 20, p: 990,  lvl: 2 },
+        { kind: "fc", t: "2023-07-30T20:00:00+08:00", lon: 115.4, lat: 26.5, v: 16, p: 995,  lvl: 1 },
+        { kind: "fc", t: "2023-07-31T02:00:00+08:00", lon: 114.8, lat: 27.0, v: 14, p: 998,  lvl: 1 },
+        { kind: "fc", t: "2023-07-31T08:00:00+08:00", lon: 114.3, lat: 27.5, v: 13, p: 999,  lvl: 0 }
+      ] },
+    { id: "2023-07", cn: "卡努", en: "KHANUN", year: 2023, status: "stopped",
+      points: [
+        { t: "2023-08-01T08:00:00+08:00", lon: 133.8, lat: 20.4, v: 23, p: 995, lvl: 1 },
+        { t: "2023-08-01T20:00:00+08:00", lon: 133.2, lat: 21.2, v: 26, p: 990, lvl: 2 },
+        { t: "2023-08-02T08:00:00+08:00", lon: 132.4, lat: 22.4, v: 30, p: 982, lvl: 2 },
+        { t: "2023-08-02T20:00:00+08:00", lon: 131.4, lat: 23.6, v: 33, p: 975, lvl: 3 },
+        { t: "2023-08-03T08:00:00+08:00", lon: 130.3, lat: 24.8, v: 35, p: 970, lvl: 3 },
+        { t: "2023-08-03T20:00:00+08:00", lon: 129.4, lat: 25.6, v: 36, p: 968, lvl: 3, circles: [{level:7,km:260},{level:10,km:90}] },
+        { t: "2023-08-04T08:00:00+08:00", lon: 128.6, lat: 26.2, v: 38, p: 962, lvl: 4 },
+        { t: "2023-08-04T20:00:00+08:00", lon: 127.8, lat: 27.2, v: 39, p: 958, lvl: 4 },
+        { t: "2023-08-05T08:00:00+08:00", lon: 127.0, lat: 28.6, v: 40, p: 952, lvl: 4, circles: [{level:7,km:300},{level:10,km:110},{level:12,km:50}] },
+        { t: "2023-08-05T20:00:00+08:00", lon: 126.3, lat: 30.0, v: 41, p: 948, lvl: 4 },
+        { t: "2023-08-06T08:00:00+08:00", lon: 125.9, lat: 31.6, v: 38, p: 952, lvl: 4 },
+        { t: "2023-08-06T20:00:00+08:00", lon: 125.8, lat: 33.2, v: 33, p: 962, lvl: 3 },
+        { t: "2023-08-07T08:00:00+08:00", lon: 126.1, lat: 34.6, v: 28, p: 972, lvl: 3 },
+        { t: "2023-08-07T20:00:00+08:00", lon: 126.8, lat: 35.7, v: 25, p: 978, lvl: 2 },
+        { t: "2023-08-08T08:00:00+08:00", lon: 127.9, lat: 36.4, v: 22, p: 984, lvl: 2 },
+        { t: "2023-08-08T20:00:00+08:00", lon: 129.0, lat: 36.9, v: 20, p: 988, lvl: 1, circles: [{level:7,km:200}] }
+      ] },
+    { id: "2022-12", cn: "梅花", en: "MUIFA", year: 2022, status: "stopped",
+      points: [
+        { t: "2022-09-08T08:00:00+08:00", lon: 131.5, lat: 19.2, v: 23, p: 996, lvl: 1 },
+        { t: "2022-09-08T20:00:00+08:00", lon: 130.9, lat: 20.3, v: 27, p: 990, lvl: 2 },
+        { t: "2022-09-09T08:00:00+08:00", lon: 130.2, lat: 21.8, v: 31, p: 982, lvl: 2 },
+        { t: "2022-09-09T20:00:00+08:00", lon: 129.3, lat: 23.2, v: 35, p: 972, lvl: 3 },
+        { t: "2022-09-10T08:00:00+08:00", lon: 128.4, lat: 24.6, v: 38, p: 964, lvl: 4 },
+        { t: "2022-09-10T20:00:00+08:00", lon: 127.4, lat: 26.0, v: 40, p: 955, lvl: 4, circles: [{level:7,km:280},{level:10,km:100}] },
+        { t: "2022-09-11T08:00:00+08:00", lon: 126.2, lat: 27.8, v: 42, p: 948, lvl: 5 },
+        { t: "2022-09-11T20:00:00+08:00", lon: 124.8, lat: 29.6, v: 45, p: 940, lvl: 5, circles: [{level:7,km:330},{level:10,km:140},{level:12,km:60}] },
+        { t: "2022-09-12T08:00:00+08:00", lon: 123.6, lat: 31.0, v: 42, p: 950, lvl: 4 },
+        { t: "2022-09-12T20:00:00+08:00", lon: 122.6, lat: 32.2, v: 36, p: 960, lvl: 4 },
+        { t: "2022-09-13T00:00:00+08:00", lon: 122.1, lat: 32.9, v: 33, p: 968, lvl: 3, circles: [{level:7,km:230},{level:10,km:90}] },
+        { t: "2022-09-13T06:00:00+08:00", lon: 121.4, lat: 33.6, v: 28, p: 975, lvl: 3 },
+        { t: "2022-09-13T12:00:00+08:00", lon: 120.7, lat: 34.0, v: 24, p: 984, lvl: 2 }
+      ] }
+  ]
+};
+
+/* ================= 常量与工具 ================= */
+const RAD = Math.PI / 180, R = 6378137, RAD2 = 2 * R;
+const LVL = [
+  { cn: "热带低压",   en: "TD",      rgb: [63, 169, 245] },
+  { cn: "热带风暴",   en: "TS",      rgb: [47, 212, 126] },
+  { cn: "强热带风暴", en: "STS",     rgb: [255, 210, 63] },
+  { cn: "台风",       en: "TY",      rgb: [255, 140, 26] },
+  { cn: "强台风",     en: "STY",     rgb: [255, 59, 82] },
+  { cn: "超强台风",   en: "SuperTY", rgb: [180, 75, 242] }
+];
+const STATUS = {
+  active:   { label: "活跃",     cls: "st-active" },
+  stopped:  { label: "停止编号", cls: "st-stopped" },
+  retired:  { label: "已除名",   cls: "st-retired" },
+  unknown:  { label: "未知",     cls: "st-unknown" }
+};
+const BASE_MS = 30000;      // 1× 速度下整段时长的基准播放时长
+const FONT = '"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+
+const canvas = document.getElementById("waCanvas");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+
+const $ = id => document.getElementById(id);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const lerp = (a, b, f) => a + (b - a) * f;
+const pad2 = n => (n < 10 ? "0" : "") + n;
+
+function mx(lon) { return R * lon * RAD; }
+function my(lat) { return R * Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)); }
+function lonX(x) { return (x / R) / RAD; }
+function latY(y) { return (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) / RAD; }
+
+function lvlRGB(i) { const c = LVL[clamp(Math.round(i), 0, 5)]; return `rgb(${c.rgb[0]},${c.rgb[1]},${c.rgb[2]})`; }
+function lvlCss(i) {
+  const f = clamp(i, 0, 5);
+  const a = LVL[Math.floor(f)], b = LVL[Math.min(Math.ceil(f), 5)], t = f - Math.floor(f);
+  const r = Math.round(lerp(a.rgb[0], b.rgb[0], t)), g = Math.round(lerp(a.rgb[1], b.rgb[1], t)), bl = Math.round(lerp(a.rgb[2], b.rgb[2], t));
+  return { css: `rgb(${r},${g},${bl})`, rgb: [r, g, bl] };
+}
+function fmtTime(ts) { const d = new Date(ts); return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+function weekCN(ts) { return "周" + "日一二三四五六"[new Date(ts).getDay()]; }
+function fmtLon(l) { return Math.abs(l).toFixed(1) + "°" + (l >= 0 ? "E" : "W"); }
+function fmtLat(a) { return Math.abs(a).toFixed(1) + "°" + (a >= 0 ? "N" : "S"); }
+function haversineKm(a, b) {
+  const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+
+/* ================= 数据装载与归一化 ================= */
+let data = null, parseErr = false;
+(function load() {
+  const el = document.getElementById("wa-data");
+  const raw = el ? el.textContent.trim() : "";
+  if (raw && raw !== "__WA_DATA__") {
+    try { data = JSON.parse(raw); } catch (e) { parseErr = true; data = null; }
+  } else data = null;
+  if (!data) { data = DEMO_DATA;
+    if (parseErr) setTimeout(() => toast("JSON 解析失败，已展示内置示例数据"), 60);
+  }
+})();
+
+function normTy(ty) {
+  const pts = (ty.points || []).map((p, idx) => {
+    const t = Date.parse(p.t);
+    const pt = {
+      idx, t,
+      lon: (p.lon != null) ? p.lon : ((p.x != null) ? lonX(p.x) : 0),
+      lat: (p.lat != null) ? p.lat : ((p.y != null) ? latY(p.y) : 0),
+      v: p.v != null ? p.v : (p.wind != null ? p.wind : 0),
+      pr: p.p != null ? p.p : (p.pressure != null ? p.pressure : 0),
+      lvl: p.lvl != null ? clamp(p.lvl, 0, 5) : 3,
+      kind: p.kind === "fc" ? "fc" : "obs",
+      circles: p.circles || []
+    };
+    pt.x = (p.x != null) ? p.x : mx(pt.lon);
+    pt.y = (p.y != null) ? p.y : my(pt.lat);
+    return pt;
+  });
+  const obs = pts.filter(q => q.kind === "obs").sort((a, b) => a.t - b.t);
+  const fc = pts.filter(q => q.kind === "fc").sort((a, b) => a.t - b.t);
+  const year = ty.year || new Date(obs[0] ? obs[0].t : Date.now()).getFullYear();
+  const maxV = obs.reduce((m, q) => Math.max(m, q.v), 0);
+  const maxLvl = obs.reduce((m, q) => Math.max(m, q.lvl), 0);
+  const tStart = obs.length ? obs[0].t : (fc.length ? fc[0].t : 0);
+  const tEnd = obs.length ? obs[obs.length - 1].t : tStart;
+  const status = ty.status || "unknown";
+  return Object.assign({}, ty, {
+    pts, obs, fc, year, maxV, maxLvl,
+    tStart, tEnd,
+    status: STATUS[status] ? status : "unknown",
+    statusLabel: ty.statusLabel || (STATUS[status] ? STATUS[status].label : ty.status || "未知")
+  });
+}
+function normRings(rings) {
+  return (rings || []).map(rg => {
+    if (Array.isArray(rg)) return { pts: rg, ll: false, fill: null, stroke: "rgba(110,170,255,.4)", width: 1 };
+    const pts = (rg.pts || []).map(p => (rg.ll ? [mx(p[0]), my(p[1])] : [p[0], p[1]]));
+    return { pts, ll: rg.ll, fill: rg.fill || null, stroke: rg.stroke || "rgba(110,170,255,.4)", width: rg.width || 1 };
+  });
+}
+
+/* ---------- 全局模型 ---------- */
+const mapDef = data.map || {};
+const rings = normRings(mapDef.rings);
+const bounds = mapDef.bounds || null;
+const allTy = (data.typhoons || []).map(normTy);
+const years = (data.availableYears && data.availableYears.length)
+  ? data.availableYears.slice().sort((a, b) => b - a)
+  : Array.from(new Set(allTy.map(t => t.year))).sort((a, b) => b - a);
+const currentYear = data.currentYear || years[0];
+let selectedYear = (data.selectedYear || years[0]);
+if (years.length && selectedYear != null && years.indexOf(selectedYear) < 0) selectedYear = years[0];
+const mode = (data.mode === "single" || data.mode === "annual")
+  ? data.mode
+  : (allTy.length > 1 ? "annual" : "single");
+const windUnit = (data.meta && data.meta.windUnit) || "m/s";
+
+function visibleTys() { return mode === "annual" ? allTy.filter(t => t.year === selectedYear) : allTy; }
+let tys = visibleTys();
+
+/* ---------- 地理范围与视图 ---------- */
+const geo = (function () {
+  if (bounds) {
+    return { minLon: bounds.minLon, maxLon: bounds.maxLon, minLat: bounds.minLat, maxLat: bounds.maxLat };
+  }
+  let xs = [], ys = [];
+  rings.forEach(rg => rg.pts.forEach(p => { xs.push(p[0]); ys.push(p[1]); }));
+  tys.forEach(ty => ty.pts.forEach(p => { xs.push(p.x); ys.push(p.y); }));
+  if (!xs.length) return { minLon: 105, maxLon: 140, minLat: 10, maxLat: 45 };
+  return {
+    minLon: lonX(Math.min.apply(null, xs)), maxLon: lonX(Math.max.apply(null, xs)),
+    minLat: latY(Math.min.apply(null, ys)), maxLat: latY(Math.max.apply(null, ys))
+  };
+})();
+const frameAll = (function () {
+  let xs = [], ys = [];
+  rings.forEach(rg => rg.pts.forEach(p => { xs.push(p[0]); ys.push(p[1]); }));
+  if (!xs.length) { xs = [mx(geo.minLon), mx(geo.maxLon)]; ys = [my(geo.minLat), my(geo.maxLat)]; }
+  const minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+  const minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, dx: maxX - minX, dy: maxY - minY };
+})();
+const view = { cx: frameAll.cx, cy: frameAll.cy, k: 1 };
+const tView = { cx: frameAll.cx, cy: frameAll.cy, k: 1 };   // locate 动画目标
+
+function fitFrame(fr, padScale) {
+  const pad = Math.max(42, Math.min(W, H) * padScale);
+  return Math.max(1e-9, Math.min((W - pad * 2) / fr.dx, (H - pad * 2) / fr.dy));
+}
+function resetView(instant) {
+  tView.cx = frameAll.cx; tView.cy = frameAll.cy; tView.k = fitFrame(frameAll, 0.14);
+  if (instant) { view.cx = tView.cx; view.cy = tView.cy; view.k = tView.k; }
+}
+function locateTy(ty, instant) {
+  const xs = [], ys = [];
+  ty.pts.forEach(p => { xs.push(p.x); ys.push(p.y); });
+  if (!xs.length) return;
+  const fr = {
+    cx: (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2,
+    cy: (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2,
+    dx: Math.max(1, Math.max.apply(null, xs) - Math.min.apply(null, xs)),
+    dy: Math.max(1, Math.max.apply(null, ys) - Math.min.apply(null, ys))
+  };
+  tView.cx = fr.cx; tView.cy = fr.cy; tView.k = Math.min(fitFrame(fr, 0.30), fitFrame(frameAll, 0.14) * 3.2);
+  if (instant) { view.cx = tView.cx; view.cy = tView.cy; view.k = tView.k; }
+}
+function px(x, y) { return { x: (x - view.cx) * view.k + W / 2, y: (y - view.cy) * (-view.k) + H / 2 }; }
+function pxPerMeter(lat) { return view.k / Math.max(Math.cos(clamp(lat * RAD, 0.1, 1)), 0.1); }
+
+/* ---------- 时间轴 ---------- */
+let t0 = Infinity, t1 = -Infinity;
+function rebuildTimeline() {
+  t0 = Infinity; t1 = -Infinity;
+  tys.forEach(ty => { if (ty.obs.length) { t0 = Math.min(t0, ty.obs[0].t); t1 = Math.max(t1, ty.obs[ty.obs.length - 1].t); } });
+  if (!isFinite(t0)) { t0 = 0; t1 = 1; }
+}
+rebuildTimeline();
+let curT = t0;
+
+/* ---------- 播放状态 ---------- */
+const state = { playing: true, loop: true, speed: 1, follow: false };
+let lastStamp = 0;
+
+/* ================= 强度头部插值 ================= */
+function headAt(ty, t) {
+  const obs = ty.obs;
+  if (!obs.length) return null;
+  if (t <= obs[0].t) return { p: obs[0], idx: 0, f: 0 };
+  let i = 0;
+  while (i < obs.length - 1 && obs[i + 1].t <= t) i++;
+  const a = obs[i];
+  if (i === obs.length - 1) return { p: a, idx: i, f: 1 };
+  const b = obs[i + 1], f = clamp((t - a.t) / (b.t - a.t), 0, 1);
+  return {
+    p: {
+      t, idx: -1, lon: lerp(a.lon, b.lon, f), lat: lerp(a.lat, b.lat, f),
+      v: lerp(a.v, b.v, f), pr: lerp(a.pr, b.pr, f), lvl: lerp(a.lvl, b.lvl, f),
+      x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f), circles: a.circles || b.circles || []
+    }, idx: i, f
+  };
+}
+
+/* ================= UI 构建 ================= */
+function buildLegend() {
+  const bar = $("legend");
+  const counts = {};
+  tys.forEach(ty => ty.obs.forEach(q => { counts[q.lvl] = (counts[q.lvl] || 0) + 1; }));
+  bar.innerHTML = LVL.map((l, i) =>
+    `<span class="lg${counts[i] ? "" : " off"}"><i style="background:${lvlRGB(i)};color:${lvlRGB(i)}"></i>${l.cn}<span class="n">${counts[i] || 0}</span></span>`
+  ).join("");
+}
+function buildYears() {
+  const bar = $("yearChips");
+  bar.innerHTML = years.map(y => {
+    let label = String(y);
+    if (y === currentYear) label = "今年 · " + y;
+    else if (years.length > 1 && y === currentYear - 1) label = "去年 · " + y;
+    return `<button class="yc${y === selectedYear ? " on" : ""}" data-y="${y}">${label}</button>`;
+  }).join("");
+  bar.querySelectorAll(".yc").forEach(b => b.addEventListener("click", () => {
+    selectedYear = Number(b.dataset.y);
+    rebuildTimeline();
+    tys = visibleTys();
+    selected = null;
+    curT = t0;
+    document.body.classList.toggle("annual", mode === "annual");
+    buildYears(); buildLegend(); buildList(); updateChips(); resetView(true);
+    render(); updateHud(true);
+  }));
+}
+function stripGradient(ty) {
+  const cols = ty.obs.map(q => lvlRGB(q.lvl));
+  if (!cols.length) return "linear-gradient(to top,#3a4a6a,#3a4a6a)";
+  return `linear-gradient(to top,${cols.join(",")})`;
+}
+function buildList() {
+  const list = $("tyList"), cnt = $("sideCnt");
+  if (!tys.length) { list.innerHTML = `<div class="empty">该年份暂无台风数据</div>`; cnt.textContent = "0"; return; }
+  list.innerHTML = tys.map(ty => `
+    <button class="ty-item${ty.id === selected ? " active" : ""}" data-id="${ty.id}">
+      <span class="ty-str" style="background:${stripGradient(ty)}"></span>
+      <span class="ty-body">
+        <span class="ty-name ${ty.status === "retired" ? "retired" : ""}"><span class="cn">${ty.cn}</span><span class="en">${ty.en || ""}</span></span>
+        <span class="ty-meta num">最高 ${ty.maxV} ${windUnit} · 峰值 ${LVL[ty.maxLvl].cn}</span>
+      </span>
+      <span class="st ${STATUS[ty.status].cls}">${ty.statusLabel}</span>
+    </button>`).join("");
+  cnt.textContent = String(tys.length);
+  list.querySelectorAll(".ty-item").forEach(b => b.addEventListener("click", () => {
+    const ty = allTy.find(t => t.id === b.dataset.id);
+    if (!ty) return;
+    selected = ty.id;
+    curT = ty.tStart;
+    locateTy(ty, false);
+    state.playing = false;
+    buildList();
+    try { $("hmeta").textContent = headerText(); } catch (e) {}
+    render(); updateHud(true);
+    const d = $("detail");
+    if (window.innerWidth <= 820) d.classList.remove("open");
+  }));
+}
+function updateChips() {
+  const m = $("modeChip");
+  if (mode === "annual") m.innerHTML = `<span class="tag" style="border-color:rgba(90,200,250,.4)"><i></i>全年轨迹</span><b>${selectedYear} 年 · ${tys.length} 个台风</b>`;
+  else {
+    const ty = tys[0];
+    m.innerHTML = ty ? `<b>台风 ${ty.cn}</b><span style="font-size:11px;color:var(--dim)">${ty.en || ""}</span>` : `<b>无数据</b>`;
+  }
+}
+function headerText() {
+  const ty = selected ? allTy.find(t => t.id === selected) : null;
+  const s = data.meta && data.meta.title ? data.meta.title : "";
+  const tail = ty ? ` · ${ty.cn}` : "";
+  return s ? s + tail : ((mode === "annual" ? `${selectedYear}年台风轨迹` : (tys[0] ? `${tys[0].cn}台风路径` : "台风路径")));
+}
+
+/* ================= 渲染 ================= */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  const r = canvas.parentElement.getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  resetView(true);
+  render();
+}
+window.addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($("stage"));
+
+function drawSea() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#0d1730"); g.addColorStop(0.55, "#0a1122"); g.addColorStop(1, "#0a0f1c");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 画面角落的流动光晕（克制）
+  ctx.save();
+  ctx.globalAlpha = 0.05;
+  const gr = ctx.createRadialGradient(W * 0.22, H * 0.2, 0, W * 0.22, H * 0.2, Math.max(W, H) * 0.7);
+  gr.addColorStop(0, "#5ac8fa"); gr.addColorStop(1, "rgba(90,200,250,0)");
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+function drawGraticule() {
+  const stepLon = geo.maxLon - geo.minLon >= 40 ? 10 : (geo.maxLon - geo.minLon >= 20 ? 5 : 2);
+  const stepLat = geo.maxLat - geo.minLat >= 40 ? 10 : (geo.maxLat - geo.minLat >= 20 ? 5 : 2);
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.font = `10px ${FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(143,163,191,.42)";
+  ctx.strokeStyle = "rgba(120,150,200,.11)";
+  for (let lon = Math.floor(geo.minLon / stepLon) * stepLon; lon <= geo.maxLon + 1e-9; lon += stepLon) {
+    const p = px(mx(lon), my((geo.minLat + geo.maxLat) / 2));
+    if (p.x < -40 || p.x > W + 40) continue;
+    const t = px(mx(lon), my(geo.minLat)), b = px(mx(lon), my(geo.maxLat));
+    ctx.beginPath(); ctx.moveTo(p.x, Math.max(0, t.y)); ctx.lineTo(p.x, Math.min(H, b.y)); ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillText(lon + "°E", p.x, Math.min(H - 8, Math.max(9, b.y)));
+  }
+  for (let lat = Math.floor(geo.minLat / stepLat) * stepLat; lat <= geo.maxLat + 1e-9; lat += stepLat) {
+    const p = px(mx((geo.minLon + geo.maxLon) / 2), my(lat));
+    if (p.y < -40 || p.y > H + 40) continue;
+    const l = px(mx(geo.minLon), my(lat)), r = px(mx(geo.maxLon), my(lat));
+    ctx.beginPath(); ctx.moveTo(Math.max(0, l.x), p.y); ctx.lineTo(Math.min(W, r.x), p.y); ctx.stroke();
+    ctx.textAlign = "left";
+    ctx.fillText(lat + "°", Math.min(W - 6, Math.max(6, l.x)) + 4, p.y);
+  }
+  ctx.restore();
+}
+
+function drawRings() {
+  rings.forEach(rg => {
+    ctx.beginPath();
+    rg.pts.forEach((p, i) => { const s = px(p[0], p[1]); if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y); });
+    ctx.closePath();
+    if (rg.fill) { ctx.fillStyle = rg.fill; ctx.fill(); }
+    ctx.strokeStyle = rg.stroke; ctx.lineWidth = rg.width; ctx.stroke();
+  });
+}
+
+function drawWindCircles(ty, head) {
+  if (!head.circles || !head.circles.length) return;
+  const c = lvlCss(head.lvl);
+  const s = px(head.x, head.y);
+  const pm = pxPerMeter(head.lat);
+  const cs = head.circles.slice().sort((a, b) => (b.km ?? b.r ?? 0) - (a.km ?? a.r ?? 0));
+  cs.forEach((cc, i) => {
+    const km = cc.km != null ? cc.km : (cc.r != null ? cc.r : 0);
+    const rPx = Math.max(1, km * 1000 * pm);
+    const a = 0.07 + (i === cs.length - 1 ? 0.05 : 0);
+    ctx.save();
+    ctx.globalAlpha = a + (ty.id === selected ? 0.05 : 0);
+    ctx.fillStyle = c.css;
+    ctx.beginPath(); ctx.arc(s.x, s.y, rPx, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = Math.min(1, 0.35 + a);
+    ctx.strokeStyle = c.css; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(s.x, s.y, rPx, 0, Math.PI * 2); ctx.stroke();
+    if (cc.level) {
+      ctx.globalAlpha = 0.55; ctx.font = "10px " + FONT; ctx.textAlign = "center";
+      ctx.fillText(cc.level + "级 " + km + "km", s.x, s.y - rPx - 4);
+    }
+    ctx.restore();
+  });
+}
+
+function drawHead(ty, head) {
+  const s = px(head.x, head.y);
+  const c = lvlCss(head.lvl);
+  ctx.save();
+  ctx.shadowColor = c.css; ctx.shadowBlur = 20;
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = c.css; ctx.lineWidth = 2; ctx.shadowColor = c.css; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  // 名称 + 等级小徽章
+  const label = ty.cn + " " + LVL[clamp(Math.round(head.lvl), 0, 5)].cn;
+  ctx.font = "600 12px " + FONT;
+  const tw = ctx.measureText(label).width + 16;
+  const bx = clamp(s.x + 12, 4, W - tw - 4), by = clamp(s.y - 30, 20, H - 34);
+  ctx.save();
+  ctx.fillStyle = "rgba(10,15,26,.82)";
+  ctx.strokeStyle = c.css;
+  ctx.globalAlpha = 0.8; ctx.lineWidth = 1;
+  ctx.beginPath();
+  const r = 4;
+  ctx.moveTo(bx + r, by); ctx.arcTo(bx + tw, by, bx + tw, by + 17, r); ctx.arcTo(bx + tw, by + 17, bx, by + 17, r);
+  ctx.arcTo(bx, by + 17, bx, by, r); ctx.arcTo(bx, by, bx + tw, by, r);
+  ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = c.css;
+  ctx.fillText(label, bx + 8, by + 11.5);
+  ctx.restore();
+}
+
+function drawTrack(ty, head) {
+  const obs = ty.obs;
+  if (obs.length < 2) return;
+  const upto = head.idx || 0;
+
+  // 实况实线：逐段按等级着色
+  for (let i = 0; i < Math.min(obs.length - 1, upto); i++) {
+    const a = px(obs[i].x, obs[i].y), b = px(obs[i + 1].x, obs[i + 1].y);
+    const col = lvlCss(Math.max(obs[i].lvl, obs[i + 1].lvl)).css;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = ty.id === selected ? 2.6 : 1.8;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  // 已完成实况点到当前头的连线（含部分插值段）
+  if (upto < obs.length - 1) {
+    const a = px(obs[upto].x, obs[upto].y), b = px(head.x, head.y);
+    const col = lvlCss(head.lvl).css;
+    ctx.strokeStyle = col; ctx.lineWidth = ty.id === selected ? 2.6 : 1.8;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // 预报虚线（从最后一个实况点出发）
+  if (obs.length && ty.fc.length && upto >= obs.length - 1) {
+    ctx.save();
+    ctx.strokeStyle = lvlCss(obs[obs.length - 1].lvl).css;
+    ctx.globalAlpha = 0.65; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+    const start = px(obs[obs.length - 1].x, obs[obs.length - 1].y);
+    ctx.beginPath(); ctx.moveTo(start.x, start.y);
+    ty.fc.forEach(f => { const s = px(f.x, f.y); ctx.lineTo(s.x, s.y); });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ty.fc.forEach(f => {
+      const s = px(f.x, f.y);
+      ctx.fillStyle = lvlCss(f.lvl).css; ctx.globalAlpha = .8;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+  }
+  // 实况点小珠
+  ctx.fillStyle = "#cfe3ff"; ctx.globalAlpha = .75;
+  for (let i = 0; i <= upto && i < obs.length; i++) {
+    const s = px(obs[i].x, obs[i].y);
+    ctx.beginPath(); ctx.arc(s.x, s.y, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // 每日零点小标注（仅选中/单台风模式）
+  if (ty.id === selected || mode === "single") {
+    ctx.save();
+    ctx.fillStyle = "rgba(207,227,255,.55)"; ctx.font = "9.5px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    let lastLbl = -Infinity;
+    obs.forEach(q => {
+      if (q.t - lastLbl >= 23 * 3600 * 1000) {
+        const s = px(q.x, q.y);
+        const d = new Date(q.t);
+        ctx.fillText(pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()), s.x + 7, s.y - 7);
+        lastLbl = q.t;
+      }
+    });
+    ctx.restore();
+  }
+}
+
+function drawAll() {
+  drawSea();
+  drawGraticule();
+  drawRings();
+
+  const selTy = selected ? allTy.find(tt => tt.id === selected) : null;
+  const emph = mode === "annual" && selTy;
+
+  tys.forEach(ty => {
+    const head = headAt(ty, curT);
+    if (!head) return;
+    ctx.save();
+    if (emph && ty.id !== selected) ctx.globalAlpha = 0.32;
+    drawTrack(ty, head);
+    if (!emph || ty.id === selected) drawWindCircles(ty, head);
+    if (emph) { if (ty.id === selected) drawHead(ty, head); }
+    else drawHead(ty, head);
+    ctx.restore();
+  });
+}
+
+/* 视口动画 & 主循环 */
+function animView() {
+  const lerpK = 0.13;
+  view.cx += (tView.cx - view.cx) * lerpK;
+  view.cy += (tView.cy - view.cy) * lerpK;
+  view.k += (tView.k - view.k) * lerpK;
+  return Math.abs(view.cx - tView.cx) > 1 || Math.abs(view.cy - tView.cy) > 1 || Math.abs(view.k - tView.k) > 1e-4;
+}
+
+let rafId = 0;
+function frame(now) {
+  const dt = now - lastStamp || 0;
+  lastStamp = now;
+  if (state.playing) {
+    curT += dt * state.speed * ((t1 - t0) / BASE_MS);
+    if (curT > t1) {
+      if (state.loop) {
+        curT = t0 + (curT - t1);
+        if (curT === t0) curT = t0 + 1;
+      } else { curT = t1; state.playing = false; syncPlay(); }
+    }
+    curT = clamp(curT, t0, t1);
+  }
+  const viewAnim = animView();
+  render();
+  updateHud(true);
+  if (state.playing || viewAnim) {
+    rafId = requestAnimationFrame(frame);
+  } else rafId = requestAnimationFrame(frame);
+}
+function render() {
+  if (!W || !H) return;
+  drawAll();
+}
+function startLoop() { cancelAnimationFrame(rafId); lastStamp = 0; rafId = requestAnimationFrame(frame); }
+
+/* ================= HUD 时间相关 ================= */
+function updateHud(force) {
+  const u = t1 > t0 ? clamp((curT - t0) / (t1 - t0), 0, 1) : 0;
+  $("slider").value = String(Math.round(u * 1000));
+  $("slider").style.setProperty("--p", (u * 100).toFixed(2) + "%");
+  $("timeCur").textContent = fmtTime(curT);
+  $("timeTot").textContent = fmtTime(t0) + "  →  " + fmtTime(t1);
+  const selTy = selected ? allTy.find(tt => tt.id === selected) : (mode === "single" ? tys[0] : null);
+  if (selTy && state.follow) updateDetailFromHead(selTy);
+}
+
+/* ================= 交互：播放控制 ================= */
+function syncPlay() { $("playIco").textContent = state.playing ? "⏸" : "▶"; }
+$("btnPlay").addEventListener("click", () => { state.playing = !state.playing; syncPlay(); startLoop(); });
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); state.playing = !state.playing; syncPlay(); startLoop(); }
+});
+$("slider").addEventListener("input", e => {
+  const u = Number(e.target.value) / 1000;
+  curT = t0 + u * (t1 - t0);
+  updateHud(true); render();
+});
+const sliderDown = () => { state._wasPlay = state.playing; state.playing = false; };
+const sliderUp = () => { if (state._wasPlay) { state.playing = true; } syncPlay(); startLoop(); };
+$("slider").addEventListener("pointerdown", sliderDown);
+$("slider").addEventListener("pointerup", sliderUp);
+$("slider").addEventListener("pointercancel", sliderUp);
+$("btnLoop").addEventListener("click", () => {
+  state.loop = !state.loop;
+  $("btnLoop").classList.toggle("on", state.loop);
+});
+$("speedGroup").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  state.speed = Number(b.dataset.k);
+  $("speedGroup").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+}));
+
+/* ---------- 侧栏 & 移动端 ---------- */
+$("btnList").addEventListener("click", () => { $("sidePanel").classList.add("open"); $("backdrop").classList.add("show"); });
+$("backdrop").addEventListener("click", closeSide);
+function closeSide() { $("sidePanel").classList.remove("open"); $("backdrop").classList.remove("show"); }
+
+/* ================= 拾取 & 详情 ================= */
+function pickPoint(cx2, cy2) {
+  let best = null, bd = 30;
+  tys.forEach(ty => {
+    const pts = ty.obs.concat(ty.fc);
+    pts.forEach(p => {
+      const s = px(p.x, p.y);
+      const d = Math.hypot(s.x - cx2, s.y - cy2);
+      if (d < bd) { bd = d; best = { ty, p }; }
+    });
+  });
+  return best;
+}
+let selected = null;
+canvas.addEventListener("click", e => {
+  const r = canvas.getBoundingClientRect();
+  const hit = pickPoint(e.clientX - r.left, e.clientY - r.top);
+  if (!hit) { $("detail").classList.remove("open"); return; }
+  selected = hit.ty.id;
+  openDetail(hit.ty, hit.p);
+});
+canvas.addEventListener("mousemove", e => {
+  const r = canvas.getBoundingClientRect();
+  const hit = pickPoint(e.clientX - r.left, e.clientY - r.top);
+  const tt = $("tooltip");
+  if (!hit) { tt.style.opacity = "0"; canvas.style.cursor = "default"; return; }
+  canvas.style.cursor = "pointer";
+  const p = hit.p, ty = hit.ty;
+  tt.innerHTML =
+    `<div class="t-name"><span style="color:${lvlCss(p.lvl).css}">●</span>${ty.cn} <span style="color:var(--dim)">${ty.en || ""}</span></div>
+     <div class="t-rows">
+       <span>时间</span><b>${fmtTime(p.t)} ${weekCN(p.t)}</b>
+       <span>位置</span><b>${fmtLon(p.lon)}, ${fmtLat(p.lat)}</b>
+       <span>风速</span><b>${p.v.toFixed(p.v % 1 ? 1 : 0)} ${windUnit}</b>
+       <span>气压</span><b>${p.pr} hPa</b>
+       <span>等级</span><b style="color:${lvlCss(p.lvl).css}">${LVL[clamp(Math.round(p.lvl), 0, 5)].cn}</b>
+     </div>`;
+  const tw = tt.offsetWidth, th = tt.offsetHeight;
+  let x = e.clientX + 16, y = e.clientY + 14;
+  if (x + tw > window.innerWidth - 8) x = e.clientX - tw - 14;
+  if (y + th > window.innerHeight - 8) y = e.clientY - th - 12;
+  tt.style.left = x + "px"; tt.style.top = y + "px";
+  tt.style.opacity = "1";
+});
+canvas.addEventListener("mouseleave", () => { $("tooltip").style.opacity = "0"; });
+
+function speedSince(ty, p) {
+  const obs = ty.obs;
+  const i = obs.findIndex(q => q.idx === p.idx);
+  if (i > 0) {
+    const h = (p.t - obs[i - 1].t) / 3600000;
+    if (h > 0) return haversineKm(obs[i - 1], p) / h;
+    return 0;
+  } else if (i < obs.length - 1) {
+    const h = (obs[i + 1].t - p.t) / 3600000;
+    if (h > 0) return haversineKm(p, obs[i + 1]) / h;
+    return 0;
+  }
+  return 0;
+}
+function openDetail(ty, p) {
+  selected = ty.id;
+  const d = $("detail");
+  $("dCn").textContent = ty.cn;
+  $("dEn").textContent = ty.en || "";
+  const st = $("dStatus");
+  st.textContent = ty.statusLabel;
+  st.className = "st " + STATUS[ty.status].cls;
+
+  const lvlC = lvlCss(p.lvl);
+  $("dLvl").innerHTML = `<b style="color:${lvlC.css}">${LVL[clamp(Math.round(p.lvl), 0, 5)].cn}</b>`;
+  $("dBar").innerHTML = ty.obs.map(q => `<i style="background:${lvlCss(q.lvl).css}"></i>`).join("");
+
+  $("dTime").textContent = `${fmtTime(p.t)} ${weekCN(p.t)}`;
+  $("dLevel").textContent = LVL[clamp(Math.round(p.lvl), 0, 5)].cn;
+  $("dPos").textContent = fmtLon(p.lon) + "  " + fmtLat(p.lat);
+  const sp = speedSince(ty, p);
+  $("dSpeed").innerHTML = `<span class="num">${sp.toFixed(1)}</span>`;
+  $("dWind").innerHTML = `${p.v.toFixed(p.v % 1 ? 1 : 0)}<span class="u">${windUnit}</span>`;
+  $("dPr").innerHTML = `${p.pr}<span class="u">hPa</span>`;
+  const circleHtml = (p.circles && p.circles.length)
+    ? p.circles.map(c => `<b>${c.level || c.type || "?"}级风圈</b> ${c.km ?? c.r ?? 0} km`).join("　·　")
+    : "无风圈数据";
+  $("dCircle").innerHTML = circleHtml;
+  d.classList.add("open");
+  buildList(); updateChips();
+  try { $("hmeta").textContent = headerText(); } catch (e) {}
+}
+function updateDetailFromHead(ty) {
+  const head = headAt(ty, curT);
+  if (!head) return;
+  if ($("detail").classList.contains("open")) openDetail(ty, Object.assign({}, head.p, { idx: head.idx }));
+}
+$("dClose").addEventListener("click", () => $("detail").classList.remove("open"));
+$("dLocate").addEventListener("click", () => {
+  const ty = allTy.find(t => t.id === selected) || tys[0];
+  if (!ty) return;
+  curT = ty.tStart;
+  locateTy(ty, false);
+  state.playing = true; state.follow = true; syncPlay(); closeSide();
+  startLoop();
+});
+$("dFollow").addEventListener("click", () => {
+  state.follow = !state.follow;
+  $("dFollow").style.borderColor = state.follow ? "rgba(90,200,250,.6)" : "";
+  $("dFollow").style.color = state.follow ? "#5ac8fa" : "";
+});
+
+/* ================= 提示 ================= */
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove("show"), 3600);
+}
+
+/* ================= 启动 ================= */
+document.body.classList.toggle("annual", mode === "annual");
+buildYears(); buildLegend(); buildList(); updateChips();
+$("hmeta").textContent = headerText();
+$("dFollow").textContent = "跟随播放";
+$("dFollow").style.borderColor = state.follow ? "rgba(90,200,250,.6)" : "";
+$("dFollow").style.color = state.follow ? "#5ac8fa" : "";
+if (mode === "single") $("sideCnt").textContent = "1";
+if (allTy.length === 0) toast("暂无台风数据");
+resize();
+syncPlay();
+startLoop();
+</script>
+</body>
+</html>

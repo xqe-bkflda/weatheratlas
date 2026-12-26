@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>天气 Atlas · 全国风场图</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f1a; --card:#121a2b; --card2:#1b2740; --line:#233250;
+  --text:#e8eef9; --dim:#8fa3c4; --faint:#5b6d92;
+  --acc:#5ac8fa; --acc-dim:rgba(90,200,250,.12); --acc-line:rgba(90,200,250,.45);
+  --v0:#6FB3FF; --v1:#4DD6A8; --v2:#FFD166; --v3:#FF9F43; --v4:#FF4D4D;
+}
+html,body{height:100%}
+[hidden]{display:none !important}
+body{background:var(--bg);color:var(--text);
+  font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,select{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ============ 顶栏 ============ */
+header{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 18px 10px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand .accent{flex:none;width:4px;height:38px;border-radius:3px;
+  background:linear-gradient(180deg,#9fe0ff,var(--acc) 55%,rgba(90,200,250,.35));
+  box-shadow:0 0 14px rgba(90,200,250,.35)}
+h1{font-size:20px;font-weight:800;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  display:flex;align-items:baseline;gap:8px}
+h1 .en{font-size:11px;font-weight:600;letter-spacing:.16em;color:var(--acc);opacity:.82;text-transform:uppercase}
+.sub{margin-top:3px;font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums}
+.sub .dot{color:var(--faint);margin:0 6px}
+.head-right{flex:none;display:flex;align-items:center;gap:10px;padding-top:2px}
+.live{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;
+  font-size:11px;font-weight:600;color:var(--acc);background:var(--acc-dim);
+  border:1px solid var(--acc-line);white-space:nowrap}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px rgba(90,200,250,.9)}
+.live.off{color:var(--dim);border-color:var(--line);background:rgba(27,39,64,.6)}
+.live.off i{background:var(--faint);box-shadow:none}
+.live.off i.pause{width:8px;height:2px;border-radius:1px}
+
+/* ============ 主体：桌面双栏 / 移动端单栏 ============ */
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:14px;padding:0 18px 16px}
+.stage{position:relative;min-width:0;min-height:300px;border-radius:18px;overflow:hidden;
+  background:radial-gradient(ellipse 85% 65% at 50% 0%, rgba(42,74,120,.20), transparent 62%),
+             radial-gradient(circle at 12% 92%, rgba(90,200,250,.06), transparent 42%),
+             #0b1120;
+  border:1px solid rgba(35,50,80,.9);box-shadow:0 20px 50px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.03);isolation:isolate}
+.stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(120,150,200,.04) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(120,150,200,.04) 1px,transparent 1px);
+  background-size:48px 48px;
+  -webkit-mask-image:radial-gradient(ellipse at center, #000 40%, transparent 92%);
+          mask-image:radial-gradient(ellipse at center, #000 40%, transparent 92%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;z-index:1}
+#cv.drag{cursor:grabbing}
+
+/* 地图左上角数据角标 */
+.time-bar{position:absolute;left:12px;top:52px;z-index:20;display:none;gap:6px;max-width:calc(100% - 88px);
+  overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.time-bar::-webkit-scrollbar{display:none}
+.time-bar.show{display:flex}
+.time-bar button{flex:none;height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--line);
+  background:rgba(10,15,26,.78);color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:.15s;white-space:nowrap}
+.time-bar button:hover{color:var(--text);border-color:var(--acc-line)}
+.time-bar button.on{color:var(--acc);border-color:var(--acc-line);background:var(--acc-dim);font-weight:700}
+#tip .place{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px;display:flex;align-items:baseline;gap:7px}
+#tip .place span{font-size:10.5px;font-weight:400;color:var(--dim)}
+.map-meta{position:absolute;top:12px;left:12px;z-index:20;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.map-meta .chip-line{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:10px;
+  background:rgba(10,15,26,.72);border:1px solid rgba(35,50,80,.85);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:11px;color:var(--dim);width:fit-content}
+.map-meta .chip-line b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.map-meta .chip-line .sw{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px rgba(90,200,250,.8)}
+
+/* 地图右上角缩放工具 */
+#ztools{position:absolute;top:12px;right:12px;z-index:20;display:flex;flex-direction:column;gap:7px}
+#ztools button{width:34px;height:34px;border-radius:10px;font-size:16px;display:grid;place-items:center;
+  border:1px solid var(--line);background:rgba(18,26,43,.9);color:var(--dim);transition:.15s;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#ztools button:hover{color:var(--text);border-color:var(--acc-line);background:rgba(27,39,64,.95)}
+#ztools button:active{transform:scale(.95)}
+
+/* 空 / 错误态 */
+.state{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%, rgba(42,74,120,.16), transparent 60%),var(--bg)}
+.state-card{max-width:430px;width:100%;text-align:center;background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.state-card .ico{width:54px;height:54px;margin:0 auto 14px;border-radius:15px;background:var(--acc-dim);
+  border:1px solid var(--acc-line);display:grid;place-items:center;color:var(--acc);font-size:24px;font-weight:700}
+.state-card .ico svg{width:26px;height:26px}
+.state-card h2{font-size:16px;font-weight:800;margin-bottom:6px}
+.state-card p{font-size:12.5px;color:var(--dim);line-height:1.7}
+.state-card .code{margin-top:10px;font-size:11px;color:var(--faint);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+
+/* 悬浮提示 */
+#tip{position:absolute;z-index:35;display:none;pointer-events:none;min-width:190px;max-width:280px;
+  background:rgba(15,23,39,.97);border:1px solid var(--line);border-radius:15px;padding:12px 14px 11px;
+  box-shadow:0 18px 44px rgba(0,0,0,.6)}
+#tip .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+#tip .nm{font-size:11px;color:var(--dim);white-space:nowrap}
+#tip .tag{font-size:10px;color:var(--acc);border:1px solid var(--acc-line);border-radius:999px;padding:0 7px;white-space:nowrap}
+#tip .main{display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}
+#tip .main .v{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+#tip .main .u{font-size:12px;color:var(--dim)}
+#tip .meta{margin-top:5px;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#tip .meta b{color:var(--text);font-weight:700}
+#tip .swatch{width:8px;height:8px;border-radius:50%;display:inline-block}
+#tip .hint{margin-top:7px;padding-top:7px;border-top:1px solid rgba(143,163,196,.16);font-size:11px;color:var(--faint)}
+
+/* 地图底部提示条 */
+.map-hint{position:absolute;right:14px;bottom:14px;z-index:15;font-size:11px;color:var(--faint);
+  background:rgba(10,15,26,.58);border:1px solid rgba(35,50,80,.6);padding:5px 10px;border-radius:9px;
+  pointer-events:none;white-space:nowrap;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+
+/* ============ 右侧信息栏 ============ */
+.panel{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;scrollbar-width:thin;
+  scrollbar-color:#22304f transparent;padding-right:2px}
+.panel::-webkit-scrollbar{width:6px}
+.panel::-webkit-scrollbar-thumb{background:#22304f;border-radius:3px}
+.card{flex:none;background:var(--card);border:1px solid rgba(35,50,80,.9);border-radius:16px;padding:14px 15px 13px;
+  box-shadow:0 10px 28px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.025)}
+.card-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:11px}
+.card-hd h2{font-size:13px;font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:7px}
+.card-hd h2::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px rgba(90,200,250,.5)}
+.card-hd .note{font-size:10.5px;color:var(--faint);white-space:nowrap}
+
+/* 统计卡 */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat{border-radius:12px;padding:10px 11px 9px;background:linear-gradient(165deg,rgba(27,39,64,.92),rgba(15,23,39,.92));
+  border:1px solid rgba(35,50,80,.8);min-width:0}
+.stat .k{font-size:10.5px;color:var(--faint);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v{margin-top:3px;display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums;min-width:0}
+.stat .v b{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v i{font-style:normal;font-size:10.5px;color:var(--dim);flex:none}
+.stat.accent{border-color:rgba(90,200,250,.32);background:linear-gradient(160deg,rgba(29,64,96,.6),rgba(15,23,39,.94))}
+.stat.accent .v b{color:var(--acc)}
+.stat.wide{grid-column:1 / -1}
+.stat.wide .v b{font-size:15px;font-weight:700;letter-spacing:0}
+
+/* 风速色带图例 */
+.band-wrap{position:relative;height:38px;margin:2px 0 4px}
+.band{position:absolute;left:0;right:0;top:0;height:11px;border-radius:6px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.25)}
+.band .tick{position:absolute;top:14px;transform:translateX(-50%);font-size:10px;color:var(--dim);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.band .tick:first-child{transform:none}
+.band .tick:last-child{transform:translateX(-100%)}
+.legend-sub{margin-top:8px;display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--faint)}
+.band-labels{display:flex;justify-content:space-between;align-items:center;height:15px;margin-top:14px;
+  font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+.band-labels span{white-space:nowrap;line-height:1}
+.legend-note{font-size:11px;color:var(--dim);line-height:1.7}
+
+/* 控制项 */
+.ctrl-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.btn{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(27,39,64,.8);
+  color:var(--text);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:var(--acc-line);color:var(--acc)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,#1779b8,#2f94d4);border-color:transparent;color:#04101c;
+  box-shadow:0 4px 14px rgba(23,121,184,.32)}
+.btn.primary:hover{background:linear-gradient(135deg,#2a8fd0,#48ace8);color:#04101c}
+.btn svg{width:13px;height:13px;fill:currentColor}
+.btn.on{color:var(--acc);border-color:var(--acc-line);background:var(--acc-dim)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(15,23,39,.7);height:32px}
+.seg button{padding:0 11px;font-size:11.5px;color:var(--dim);background:transparent;transition:.15s;border:none;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{color:var(--text)}
+.seg button.on{color:var(--acc);background:var(--acc-dim);font-weight:700}
+.ctrl-label{font-size:11px;color:var(--faint);min-width:30px}
+.ctrl-sep{height:1px;background:rgba(35,50,80,.75);margin:10px 0}
+.ctrl-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctrl-line .lbl{font-size:11.5px;color:var(--dim);min-width:52px}
+select{height:32px;border-radius:10px;border:1px solid var(--line);background:#0f1729;color:var(--text);
+  font-size:12px;padding:0 9px;outline:none}
+select:focus{border-color:var(--acc-line)}
+.kbd-row{margin-top:9px;font-size:10.5px;color:var(--faint);line-height:1.8}
+.kbd{display:inline-block;padding:1px 5px;border-radius:4px;border:1px solid var(--line);
+  background:rgba(27,39,64,.7);color:var(--dim);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;line-height:1.4}
+
+/* 移动端：单栏，信息栏在底部 */
+@media (max-width:860px){
+  html,body{height:auto;min-height:100%}
+  body{overflow:auto}
+  header{padding:12px 12px 9px}
+  h1{font-size:17px}
+  h1 .en{font-size:10px}
+  .sub{font-size:11px;white-space:normal;line-height:1.55}
+  .live{display:none}
+  .layout{display:flex;flex-direction:column;gap:12px;padding:0 12px 14px;min-height:0}
+  .stage{flex:none;height:clamp(300px,94vw,560px);min-height:0;border-radius:16px}
+  .panel{overflow:visible;padding-right:0;gap:10px}
+  .stat-grid{grid-template-columns:repeat(4,1fr)}
+  .stat.wide{grid-column:span 4}
+  .stat .v b{font-size:19px}
+  .stat.wide .v b{font-size:14px}
+  #ztools{top:10px;right:10px}
+  .map-hint{display:none}
+  .map-meta{top:10px;left:10px}
+  .map-meta .chip-line{font-size:10.5px;padding:4px 8px}
+}
+@media (max-width:420px){
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .stat.wide{grid-column:span 2}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn:active,#ztools button:active{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="accent"></div>
+    <div style="min-width:0">
+      <h1><span id="titleText">全国风场图</span><span class="en">Wind Field</span></h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+  </div>
+  <div class="head-right">
+    <span class="live off" id="livePill"><i id="liveDot"></i><span id="liveText">静态流线</span></span>
+  </div>
+</header>
+
+<div class="layout">
+  <main class="stage" id="stage">
+    <canvas id="cv" aria-label="全国风场图"></canvas>
+    <div class="map-meta">
+      <div class="chip-line"><span class="sw"></span><span>IDW 风场插值</span><span>·</span><b id="mapMetaTxt">—</b></div>
+    </div>
+    <div class="time-bar" id="timeBar" aria-label="时次选择"></div>
+    <div id="ztools">
+      <button id="zoomIn" title="放大" aria-label="放大">＋</button>
+      <button id="zoomOut" title="缩小" aria-label="缩小">−</button>
+      <button id="fitBtn" title="复位视角" aria-label="复位视角">⌂</button>
+    </div>
+    <div id="tip"></div>
+    <div class="map-hint" id="mapHint">滚轮 / 双指缩放 · 拖拽平移 · 双击复位</div>
+    <div class="state" id="state" hidden>
+      <div class="state-card">
+        <div class="ico" id="stateIco">!</div>
+        <h2 id="stateTitle">暂无风场数据</h2>
+        <p id="stateMsg">数据为空或解析失败。</p>
+        <div class="code" id="stateCode"></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="风场信息">
+    <section class="card" id="statsCard">
+      <div class="card-hd"><h2>风场概览</h2><span class="note" id="statsNote"></span></div>
+      <div class="stat-grid">
+        <div class="stat accent"><div class="k">平均风速</div><div class="v"><b id="stAvg">—</b><i>km/h</i></div></div>
+        <div class="stat"><div class="k">有效站数</div><div class="v"><b id="stValid">—</b><i>站</i></div></div>
+        <div class="stat"><div class="k">最大风速站</div><div class="v"><b id="stMaxName">—</b></div></div>
+        <div class="stat"><div class="k">最大风速</div><div class="v"><b id="stMaxVal">—</b><i>km/h</i></div></div>
+        <div class="stat wide"><div class="k">风速分级</div><div class="v"><b id="stDist">—</b></div></div>
+      </div>
+    </section>
+
+    <section class="card" id="legendCard">
+      <div class="card-hd"><h2>风速图例</h2><span class="note">km/h</span></div>
+      <div class="band-wrap">
+        <div class="band" id="band"></div>
+        <div class="band-labels" id="bandLabels"></div>
+      </div>
+      <div class="legend-sub"><span>0 km/h</span><span>90+ km/h</span></div>
+      <div class="ctrl-sep"></div>
+      <div class="legend-note" id="legendNote"></div>
+    </section>
+
+    <section class="card" id="ctrlCard">
+      <div class="card-hd"><h2>显示控制</h2><span class="note" id="ctrlNote">快捷键：空格 / R / + / −</span></div>
+      <div class="ctrl-line">
+        <span class="lbl">流线动画</span>
+        <button class="btn primary" id="playBtn" aria-pressed="true"><svg viewBox="0 0 16 16" id="playIcon"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg><span id="playTxt">运行中</span></button>
+        <button class="btn" id="resetBtn" title="重置视角 (R)">重置视角</button>
+      </div>
+      <div class="ctrl-sep"></div>
+      <div class="ctrl-line">
+        <span class="lbl">速度</span>
+        <div class="seg" id="speedSeg">
+          <button data-speed="0.5">0.5×</button>
+          <button data-speed="1" class="on">1×</button>
+          <button data-speed="2">2×</button>
+          <button data-speed="3">3×</button>
+        </div>
+      </div>
+      <div class="ctrl-sep"></div>
+      <div class="ctrl-line">
+        <span class="lbl">叠加层</span>
+        <button class="btn on" id="particleToggle" aria-pressed="true">粒子流线</button>
+        <button class="btn on" id="heatToggle" aria-pressed="true">风速热力</button>
+        <button class="btn on" id="arrowToggle" aria-pressed="true">风向箭头</button>
+      </div>
+      <div class="ctrl-sep"></div>
+      <div class="ctrl-line">
+        <span class="lbl">数据源</span>
+        <span id="sourceText" style="font-size:11.5px;color:var(--dim);line-height:1.5"></span>
+      </div>
+      <div class="kbd-row"><span class="kbd">空格</span> 播放/暂停 · <span class="kbd">R</span> 复位 · <span class="kbd">+ −</span> 缩放 · <span class="kbd">F</span> 适配</div>
+    </section>
+  </aside>
+</div>
+
+<noscript><p style="padding:40px;color:#8fa3c4">该页面需要启用 JavaScript 才能显示风场图。</p></noscript>
+
+<script id="wa-data" type="application/json">__WA_DATA__</script>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= 基础工具 ================= */
+var $ = function(id){ return document.getElementById(id); };
+var TAU = Math.PI * 2;
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function clamp01(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }
+function numOrNull(v){
+  if (v === null || v === undefined || v === '') return null;
+  var n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+function fmt(v, dec){
+  if (v === null || v === undefined || !Number.isFinite(v)) return '--';
+  var d = dec === undefined ? 1 : dec;
+  var m = Math.pow(10, d), r = Math.round(v * m) / m;
+  return Number.isInteger(r) ? String(r) : r.toFixed(d);
+}
+function esc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function hex2rgb(h){
+  h = String(h).replace('#','');
+  if (h.length === 3) h = h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+}
+var _rgbCache = {};
+function rgbOf(hex){
+  if (_rgbCache[hex]) return _rgbCache[hex];
+  var c = hex2rgb(hex); _rgbCache[hex] = c; return c;
+}
+function mixCss(a, b, f){
+  var ra = rgbOf(a), rb = rgbOf(b);
+  return 'rgb(' + Math.round(ra[0]+(rb[0]-ra[0])*f) + ',' +
+                  Math.round(ra[1]+(rb[1]-ra[1])*f) + ',' +
+                  Math.round(ra[2]+(rb[2]-ra[2])*f) + ')';
+}
+function rgbaCss(hex, a){
+  var c = rgbOf(hex);
+  return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';
+}
+
+/* ================= 风速色带 ================= */
+var SPEED_STOPS = [[0,'#6FB3FF'],[15,'#4DD6A8'],[30,'#FFD166'],[60,'#FF9F43'],[90,'#FF4D4D']];
+function speedColor(v){
+  if (v === null || v === undefined || !Number.isFinite(v)) return '#5B6D92';
+  if (v <= 0) return SPEED_STOPS[0][1];
+  for (var i = 0; i < SPEED_STOPS.length - 1; i++){
+    var a = SPEED_STOPS[i], b = SPEED_STOPS[i+1];
+    if (v <= b[0]){
+      var f = (v - a[0]) / (b[0] - a[0]);
+      return mixCss(a[1], b[1], clamp01(f));
+    }
+  }
+  return SPEED_STOPS[SPEED_STOPS.length - 1][1];
+}
+function speedColorRgb(v){
+  if (v === null || v === undefined || !Number.isFinite(v)) return [91,109,146];
+  if (v <= 0) return rgbOf(SPEED_STOPS[0][1]);
+  for (var i = 0; i < SPEED_STOPS.length - 1; i++){
+    var a = SPEED_STOPS[i], b = SPEED_STOPS[i+1];
+    if (v <= b[0]){
+      var f = clamp01((v - a[0]) / (b[0] - a[0]));
+      var ra = rgbOf(a[1]), rb = rgbOf(b[1]);
+      return [Math.round(ra[0]+(rb[0]-ra[0])*f), Math.round(ra[1]+(rb[1]-ra[1])*f), Math.round(ra[2]+(rb[2]-ra[2])*f)];
+    }
+  }
+  return rgbOf(SPEED_STOPS[SPEED_STOPS.length - 1][1]);
+}
+function speedBandName(v){
+  if (v === null || !Number.isFinite(v)) return '未知';
+  if (v < 15) return '微风';
+  if (v < 30) return '和风';
+  if (v < 60) return '强风';
+  if (v < 90) return '大风';
+  return '极强风';
+}
+
+/* ================= 风向解析 ================= */
+/* 气象风向是“来的方向”。这里统一返回去向单位向量 (向东 u, 向北 v)。
+   dir 可为：中文方位（北/东北风/东偏北/西北等）、英文 16 方位（N/NNE/NE/ENE/...）、角度（0-360）。 */
+var DIR_NAMES = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+var ZH8 = {'北':0,'东北':45,'东':90,'东南':135,'南':180,'西南':225,'西':270,'西北':315};
+var ZH16 = {
+  '北':0,'北东北':22.5,'东北':45,'东北东':67.5,
+  '东':90,'东东南':112.5,'东南':135,'南东南':157.5,
+  '南':180,'南西南':202.5,'西南':225,'西南西':247.5,
+  '西':270,'西西北':292.5,'西北':315,'北西北':337.5
+};
+var ZH_MODIFIER = {'偏北':0,'偏东北':22.5,'偏东':90,'偏东南':135,'偏南':180,'偏西南':225,'偏西':270,'偏西北':315};
+
+var DIR_LOOKUP = (function(){
+  var m = Object.create(null);
+  // 英文缩写
+  for (var i = 0; i < DIR_NAMES.length; i++){
+    m[DIR_NAMES[i].toLowerCase()] = i * 22.5;
+    m[DIR_NAMES[i].toUpperCase()] = i * 22.5;
+    m[DIR_NAMES[i]] = i * 22.5;
+  }
+  // 中文 8/16 方位
+  for (var k in ZH8) m[k] = ZH8[k];
+  for (var k2 in ZH16) m[k2] = ZH16[k2];
+  // 带“风”字
+  for (var k3 in ZH8) m[k3 + '风'] = ZH8[k3];
+  for (var k4 in ZH16) m[k4 + '风'] = ZH16[k4];
+  for (var k5 in ZH_MODIFIER) m[k5] = ZH_MODIFIER[k5];
+  // 常见别名
+  var alias = {
+    'north':'N','south':'S','east':'E','west':'W','northeast':'NE','northwest':'NW',
+    'southeast':'SE','southwest':'SW','n':'N','s':'S','e':'E','w':'W','ne':'NE','nw':'NW',
+    'se':'SE','sw':'SW','nne':'NNE','ene':'ENE','ese':'ESE','sse':'SSE','ssw':'SSW',
+    'wsw':'WSW','wnw':'WNW','nnw':'NNW',
+    '北风':'北','南风':'南','东风':'东','西风':'西','东北风':'东北','东南风':'东南',
+    '西北风':'西北','西南风':'西南','偏北风':'偏北','偏南风':'偏南','偏东风':'偏东','偏西风':'偏西'
+  };
+  for (var a in alias){
+    var v = alias[a];
+    if (v in ZH8) m[a] = ZH8[v];
+    else if (v in ZH16) m[a] = ZH16[v];
+    else if (v in ZH_MODIFIER) m[a] = ZH_MODIFIER[v];
+    else if (DIR_NAMES.indexOf(v) >= 0) m[a] = DIR_NAMES.indexOf(v) * 22.5;
+  }
+  // 单字“北/东/南/西”+“偏”+“北/东/南/西” 组合，如“东偏北”“北偏西”
+  var baseChars = ['北','东','南','西'];
+  for (var bi = 0; bi < baseChars.length; bi++){
+    for (var bj = 0; bj < baseChars.length; bj++){
+      if (bi === bj) continue;
+      var bdeg = bi * 90, odeg = bj * 90;
+      var span = ((odeg - bdeg + 540) % 360) - 180; // 最短夹角
+      if (Math.abs(span) === 90) m[baseChars[bi] + '偏' + baseChars[bj]] = baseChars[bi] + '偏' + baseChars[bj]; // 占位
+    }
+  }
+  return m;
+})();
+
+// 带“偏”的更灵活解析：北偏东 = 从北向东偏 22.5°；东偏北 = 从东向北偏 22.5°
+function parseZhModifier(s){
+  var m = s.match(/^([北东南西])(?:偏|转)([北东南西])$/);
+  if (!m) return null;
+  var base = {'北':0,'东':90,'南':180,'西':270}[m[1]];
+  var other = {'北':0,'东':90,'南':180,'西':270}[m[2]];
+  if (base === undefined || other === undefined) return null;
+  var diff = ((other - base + 540) % 360) - 180;
+  if (Math.abs(diff) !== 90) return null;
+  return (base + (diff > 0 ? 22.5 : -22.5) + 360) % 360;
+}
+
+function parseWindDir(raw){
+  if (raw === null || raw === undefined) return null;
+  var s = String(raw).trim();
+  if (!s) return null;
+  if (s === '未知' || s === '--' || s === '静风' || s === '无风向' || s.toLowerCase() === 'calm' || s === 'null') return null;
+  // 直接数字角度
+  if (/^-?\d+(\.\d+)?$/.test(s)){
+    var deg = Number(s);
+    if (!Number.isFinite(deg)) return null;
+    return ((deg % 360) + 360) % 360;
+  }
+  // 带“风”字去掉末尾
+  var t = s.replace(/\s+/g, '');
+  if (t.slice(-1) === '风') t = t.slice(0, -1);
+  // 中文带偏
+  var pm = parseZhModifier(s.replace(/\s+/g, '').replace(/风$/, ''));
+  if (pm !== null) return pm;
+  if (t in ZH_MODIFIER) return ZH_MODIFIER[t];
+  if (t in ZH16) return ZH16[t];
+  if (t in ZH8) return ZH8[t];
+  // 英文 16 方位
+  var up = t.toUpperCase();
+  var idx = DIR_NAMES.indexOf(up);
+  if (idx >= 0) return idx * 22.5;
+  // 英文全称
+  var lower = t.toLowerCase();
+  var full = {north:0,northeast:45,east:90,southeast:135,south:180,southwest:225,west:270,northwest:315,
+              'north-east':45,'north-west':315,'south-east':135,'south-west':225,
+              'nne':22.5,'ene':67.5,'ese':112.5,'sse':157.5,'ssw':202.5,'wsw':247.5,'wnw':292.5,'nnw':337.5};
+  if (lower in full) return full[lower];
+  // 带“转”字的复合：北转南
+  var tm = s.match(/^([北东南西])转([北东南西])$/);
+  if (tm){
+    var b1 = {'北':0,'东':90,'南':180,'西':270}[tm[1]];
+    var b2 = {'北':0,'东':90,'南':180,'西':270}[tm[2]];
+    if (b1 !== undefined && b2 !== undefined) return ((b1 + b2) / 2 + 360) % 360;
+  }
+  return null;
+}
+/* 气象风向 → 去向矢量 */
+function windVector(rawDir){
+  var deg = parseWindDir(rawDir);
+  if (deg === null) return null;
+  var rad = deg * Math.PI / 180;
+  // 采向 (sin, cos)，去向取反
+  var u = -Math.sin(rad);
+  var v = -Math.cos(rad);
+  return { u: u, v: v, fromDeg: deg };
+}
+
+/* 离线海陆底图海岸线环（world_land.json 简化，[lon,lat]） */
+var WORLD_LAND=[[[53.1,16.6],[52.6,16.5],[52.3,16.3],[52.2,16.0],[52.2,15.7],[51.3,15.2],[49.5,14.7],[49.1,14.5],[48.7,14.1],[47.9,14.0],[47.2,13.6],[46.8,13.5],[45.9,13.4],[45.5,13.2],[44.9,12.8],[44.6,12.8],[44.3,12.6],[44.0,12.6],[43.6,12.7],[43.2,13.3],[43.3,13.6],[43.1,14.0],[42.9,15.0],[42.7,15.2],[42.8,15.3],[42.7,15.7],[43.0,16.5],[43.2,16.8],[43.1,17.1],[43.3,17.5],[43.5,17.5],[43.9,17.4],[45.1,17.4],[45.8,17.3],[46.7,17.3],[47.1,16.9],[47.4,17.1],[47.7,17.6],[48.2,18.2],[49.0,18.6],[49.5,18.7],[51.7,19.0],[52.0,18.9],[53.1,16.6]],[[53.8,12.6],[54.2,12.7],[54.5,12.5],[54.1,12.4],[53.7,12.3],[53.5,12.4],[53.4,12.6],[53.6,12.7],[53.8,12.6]],[[104.1,10.4],[104.0,10.1],[103.9,10.3],[104.1,10.4]],[[108.0,21.5],[107.4,21.3],[107.3,21.1],[107.1,21.0],[106.7,21.0],[106.8,20.7],[106.6,20.4],[106.1,20.0],[105.8,19.6],[105.8,19.3],[105.6,19.1],[105.8,18.6],[106.4,18.1],[106.5,17.7],[106.7,17.4],[107.5,16.6],[108.2,16.2],[108.9,15.2],[109.2,14.1],[109.4,12.6],[109.3,12.7],[109.2,11.9],[109.2,11.9],[109.2,11.7],[109.0,11.6],[109.0,11.3],[107.5,10.5],[107.2,10.4],[107.0,10.6],[107.0,10.4],[106.7,10.5],[106.6,10.2],[106.8,10.1],[106.7,9.9],[106.5,9.9],[106.1,10.2],[106.5,9.8],[106.5,9.6],[106.2,9.7],[105.9,10.0],[106.2,9.4],[105.5,9.1],[105.3,8.8],[105.1,8.6],[104.8,8.6],[104.8,9.6],[105.1,10.0],[104.7,10.2],[104.5,10.3],[104.6,10.5],[104.8,10.5],[105.0,10.7],[105.0,10.9],[105.3,10.9],[105.7,11.0],[105.8,10.9],[106.1,10.8],[106.2,11.0],[105.9,11.2],[105.9,11.7],[106.1,11.8],[106.3,11.7],[106.4,11.9],[106.9,12.1],[107.2,12.3],[107.5,12.4],[107.5,12.9],[107.6,13.5],[107.4,14.0],[107.4,14.3],[107.5,14.6],[107.5,15.0],[107.6,15.2],[107.6,15.4],[107.2,15.8],[107.4,15.9],[107.3,16.1],[106.6,16.5],[106.5,17.0],[105.8,17.6],[105.5,18.1],[105.1,18.4],[105.2,18.6],[103.9,19.3],[104.1,19.5],[104.0,19.7],[104.6,19.6],[104.9,20.0],[104.8,20.2],[104.7,20.2],[104.4,20.5],[104.6,20.6],[104.1,20.9],[103.5,20.7],[103.2,20.8],[102.9,21.2],[103.0,21.6],[102.6,21.8],[102.1,22.4],[102.4,22.7],[102.7,22.6],[102.9,22.5],[103.1,22.5],[103.3,22.7],[103.5,22.6],[103.6,22.8],[103.9,22.5],[104.0,22.8],[104.7,22.9],[104.8,23.1],[105.2,23.3],[105.4,23.2],[105.5,23.1],[105.8,23.0],[106.2,23.0],[106.3,22.9],[106.5,22.9],[106.8,22.8],[106.5,22.4],[106.7,22.2],[106.7,22.0],[106.9,21.9],[107.5,21.6],[107.8,21.7],[108.0,21.5]],[[106.9,20.8],[106.9,20.9],[106.9,20.8]],[[107.6,21.2],[107.4,21.1],[107.6,21.2]],[[107.5,20.9],[107.5,21.0],[107.5,20.9]],[[107.0,20.8],[107.0,20.8],[107.0,20.8]],[[166.8,-14.8],[166.9,-15.2],[167.0,-14.9],[167.1,-15.1],[167.2,-15.4],[167.1,-15.6],[166.8,-15.6],[166.6,-15.4],[166.5,-14.8],[166.6,-14.6],[166.8,-14.8]],[[167.4,-16.1],[167.8,-16.4],[167.4,-16.5],[167.4,-16.2],[167.2,-16.1],[167.2,-15.9],[167.4,-16.1]],[[168.4,-16.8],[168.2,-16.8],[168.1,-16.6],[168.4,-16.8]],[[168.3,-16.3],[168.0,-16.3],[168.1,-16.2],[168.2,-16.2],[168.3,-16.3]],[[168.4,-17.5],[168.6,-17.7],[168.2,-17.8],[168.2,-17.7],[168.3,-17.5],[168.4,-17.5]],[[167.9,-15.4],[167.7,-15.4],[168.0,-15.3],[167.9,-15.4]],[[168.2,-16.0],[168.1,-15.7],[168.2,-15.5],[168.3,-15.9],[168.2,-16.0]],[[168.2,-15.3],[168.1,-15.0],[168.2,-15.3]],[[167.2,-15.7],[167.2,-15.7],[167.2,-15.7]],[[167.6,-14.3],[167.4,-14.3],[167.5,-14.1],[167.6,-14.3]],[[167.5,-13.9],[167.4,-13.8],[167.6,-13.8],[167.5,-13.9]],[[169.5,-19.5],[169.3,-19.6],[169.3,-19.3],[169.5,-19.5]],[[169.3,-18.9],[169.0,-18.9],[169.0,-18.6],[169.3,-18.9]],[[71.0,42.2],[71.2,42.2],[70.2,41.5],[70.7,41.5],[70.9,41.2],[71.4,41.1],[71.7,41.5],[71.9,41.2],[72.1,41.2],[72.2,41.0],[72.4,41.0],[72.7,40.9],[73.1,40.8],[72.6,40.5],[72.4,40.6],[72.4,40.4],[72.2,40.5],[71.7,40.2],[71.1,40.3],[70.6,40.2],[70.4,40.4],[70.7,40.7],[70.4,41.0],[70.3,40.9],[69.7,40.7],[69.5,40.8],[69.3,40.7],[69.2,40.6],[69.3,40.3],[69.1,40.2],[68.7,40.2],[68.9,40.1],[68.8,40.0],[68.9,39.9],[68.5,39.5],[67.5,39.6],[67.3,39.2],[67.6,39.1],[67.7,39.0],[68.1,38.9],[68.1,38.6],[68.3,38.2],[67.8,37.5],[67.8,37.2],[67.5,37.2],[67.3,37.2],[67.1,37.3],[66.5,37.4],[66.5,37.6],[66.6,37.9],[65.9,38.3],[65.7,38.2],[64.3,39.0],[63.7,39.2],[62.5,39.9],[62.4,40.3],[61.9,41.1],[61.6,41.2],[60.5,41.2],[60.2,41.4],[60.1,41.5],[60.2,41.8],[60.0,42.0],[60.0,42.1],[59.9,42.3],[59.5,42.3],[58.6,42.8],[58.1,42.6],[58.4,42.4],[58.5,42.3],[58.1,42.5],[57.7,42.2],[57.3,42.1],[57.0,41.9],[57.0,41.5],[57.1,41.4],[57.0,41.3],[56.0,41.3],[56.0,45.0],[58.5,45.5],[58.8,45.4],[61.0,44.4],[61.2,44.2],[61.9,43.6],[62.2,43.5],[63.0,43.6],[64.5,43.6],[64.8,43.7],[65.5,43.3],[65.7,43.1],[65.9,42.9],[66.1,42.9],[66.0,42.0],[66.3,42.0],[66.5,41.9],[66.8,41.2],[67.9,41.2],[68.1,41.1],[68.1,40.9],[68.3,40.7],[68.6,40.6],[68.6,40.8],[69.2,41.4],[70.0,41.8],[70.4,42.1],[70.6,42.0],[71.0,42.2]],[[71.2,39.9],[71.0,39.9],[71.0,40.1],[71.2,40.0],[71.2,39.9]],[[71.8,40.0],[71.7,40.0],[71.8,40.0]],[[138.1,9.5],[138.2,9.6],[138.1,9.5]],[[151.7,7.3],[151.6,7.4],[151.7,7.3]],[[158.3,6.8],[158.2,6.9],[158.3,7.0],[158.3,6.8]],[[169.6,5.8],[169.7,6.0],[169.6,5.8]],[[168.8,7.3],[168.7,7.3],[168.8,7.3]],[[171.6,7.0],[171.8,7.0],[171.6,7.0]],[[171.1,7.1],[171.4,7.1],[171.2,7.1],[171.1,7.1]],[[145.3,14.2],[145.2,14.2],[145.3,14.2]],[[145.8,15.1],[145.8,15.3],[145.8,15.1]],[[145.7,15.0],[145.7,15.1],[145.7,15.0]],[[144.7,13.3],[144.7,13.4],[144.8,13.6],[144.7,13.3]],[[178.6,51.9],[178.5,52.0],[178.6,51.9]],[[179.4,51.4],[178.7,51.6],[179.4,51.4]],[[173.7,52.4],[173.4,52.4],[173.7,52.5],[173.7,52.4]],[[179.7,51.9],[179.5,51.9],[179.8,52.0],[179.7,51.9]],[[177.4,51.9],[177.2,51.9],[177.6,52.1],[177.6,52.0],[177.4,51.9]],[[172.8,53.0],[173.1,53.0],[173.4,52.9],[172.8,52.8],[172.5,52.9],[172.8,53.0]],[[72.5,-7.4],[72.3,-7.3],[72.5,-7.4],[72.5,-7.2],[72.5,-7.4]],[[56.3,25.6],[56.4,25.0],[56.1,24.8],[55.9,25.0],[55.8,24.8],[55.8,24.4],[56.0,24.1],[55.5,23.9],[55.5,23.7],[55.2,23.0],[55.2,22.7],[55.0,22.6],[52.6,22.9],[52.5,23.1],[51.6,24.0],[51.6,24.3],[51.7,24.3],[51.8,24.0],[52.2,24.0],[52.6,24.1],[53.8,24.1],[54.1,24.2],[54.4,24.3],[54.7,24.7],[55.9,25.8],[56.1,26.1],[56.2,25.6],[56.3,25.6]],[[53.3,24.3],[53.4,24.4],[53.3,24.3]],[[53.9,24.2],[53.7,24.1],[53.9,24.2]],[[54.5,24.4],[54.4,24.5],[54.5,24.4]],[[53.1,38.8],[53.0,39.0],[53.1,38.8]],[[56.0,41.3],[57.1,41.3],[57.0,41.9],[57.2,42.1],[57.7,42.2],[58.0,42.5],[58.5,42.3],[58.1,42.6],[58.6,42.8],[58.9,42.6],[59.1,42.5],[59.3,42.4],[60.0,42.2],[60.0,42.0],[60.2,41.9],[60.1,41.8],[60.1,41.6],[60.1,41.4],[60.5,41.2],[61.3,41.2],[61.5,41.3],[61.8,41.2],[62.4,40.3],[62.5,40.0],[63.7,39.2],[65.7,38.2],[65.9,38.3],[66.6,38.0],[66.5,37.4],[66.1,37.4],[65.8,37.6],[65.6,37.4],[65.0,37.2],[64.8,37.1],[64.6,36.4],[64.4,36.2],[63.9,36.0],[63.2,35.9],[63.1,35.5],[62.7,35.3],[62.3,35.2],[62.1,35.4],[61.5,35.5],[61.2,35.7],[61.1,36.6],[60.3,36.6],[60.1,37.0],[59.5,37.2],[59.3,37.5],[58.9,37.6],[58.4,37.6],[57.3,38.0],[57.3,38.2],[56.4,38.2],[56.3,38.1],[55.6,38.1],[54.9,37.8],[54.8,37.5],[54.3,37.4],[53.9,37.3],[53.8,39.0],[53.7,39.2],[53.1,39.4],[53.3,39.6],[53.6,39.5],[53.5,39.7],[53.5,39.9],[53.1,40.0],[53.0,39.9],[52.8,40.0],[52.7,40.4],[52.9,41.0],[53.1,40.8],[54.3,40.7],[54.4,40.9],[54.7,40.9],[54.7,41.0],[54.6,41.2],[54.1,41.5],[53.9,42.1],[53.6,42.1],[53.0,42.0],[52.8,41.7],[52.8,41.2],[52.6,41.5],[52.7,41.9],[53.0,42.1],[53.5,42.3],[54.2,42.3],[54.9,41.9],[55.5,41.3],[56.0,41.3]],[[125.7,-8.1],[125.5,-8.3],[125.7,-8.1]],[[125.1,-9.5],[125.0,-9.3],[125.1,-9.2],[125.1,-9.0],[124.9,-9.1],[125.2,-8.7],[125.8,-8.5],[126.5,-8.5],[127.1,-8.3],[127.3,-8.4],[126.9,-8.7],[125.4,-9.3],[125.1,-9.5]],[[124.0,-9.3],[124.4,-9.2],[124.4,-9.3],[124.1,-9.4],[124.0,-9.3]],[[102.4,12.0],[102.3,12.1],[102.4,12.0]],[[98.4,7.9],[98.3,7.8],[98.3,8.1],[98.4,7.9]],[[100.1,20.3],[100.3,20.4],[100.5,20.1],[100.4,19.8],[100.6,19.5],[100.9,19.6],[101.2,19.6],[101.3,19.1],[101.1,18.5],[101.1,18.1],[101.0,17.5],[101.2,17.5],[102.1,18.2],[102.7,17.8],[103.4,18.4],[103.9,18.3],[104.4,17.7],[104.7,17.6],[104.8,17.3],[104.7,16.9],[104.8,16.5],[105.3,16.0],[105.4,15.9],[105.6,15.6],[105.5,15.4],[105.5,14.6],[105.3,14.4],[105.0,14.2],[104.9,14.4],[103.2,14.3],[102.9,14.1],[102.5,13.7],[102.3,13.6],[102.4,13.2],[102.7,12.4],[102.7,12.1],[102.9,11.7],[102.6,12.2],[102.3,12.2],[101.8,12.6],[100.9,12.7],[100.9,13.5],[100.6,13.6],[100.0,13.3],[100.1,13.1],[100.0,12.7],[100.0,12.2],[99.7,11.7],[99.5,10.9],[99.2,10.3],[99.2,9.6],[99.4,9.2],[99.8,9.3],[100.0,8.7],[100.3,8.3],[100.5,7.2],[100.3,7.6],[100.3,7.8],[100.2,7.5],[100.4,7.2],[101.0,6.9],[101.3,6.9],[101.6,6.8],[102.1,6.2],[101.8,5.8],[101.6,5.9],[101.3,5.8],[101.2,5.6],[101.0,5.8],[101.1,6.0],[101.0,6.2],[100.8,6.3],[100.7,6.5],[100.3,6.5],[100.2,6.7],[100.1,6.4],[99.9,6.8],[99.7,7.1],[99.0,7.8],[98.7,8.3],[98.5,8.3],[98.4,8.2],[98.2,8.5],[98.4,9.5],[98.8,10.4],[98.8,10.7],[99.0,10.9],[99.6,11.8],[99.4,12.6],[99.2,12.7],[99.1,13.8],[98.2,14.8],[98.2,15.2],[98.5,15.3],[98.6,16.1],[98.9,16.2],[98.8,16.4],[98.7,16.3],[98.5,16.9],[97.8,17.7],[97.7,18.2],[97.4,18.5],[97.8,18.6],[97.7,18.9],[97.8,19.3],[98.0,19.8],[98.3,19.7],[98.8,19.8],[99.0,19.9],[99.0,20.1],[99.5,20.1],[99.5,20.4],[99.7,20.3],[99.9,20.4],[100.1,20.3]],[[100.1,9.7],[100.0,9.8],[100.1,9.7]],[[100.1,9.6],[100.0,9.4],[100.0,9.6],[100.1,9.6]],[[99.7,6.5],[99.7,6.6],[99.7,6.5]],[[99.1,7.6],[99.0,7.6],[99.1,7.6]],[[67.8,37.2],[67.8,37.5],[68.3,38.1],[68.1,38.5],[68.2,38.9],[68.0,39.0],[67.7,39.0],[67.6,39.1],[67.4,39.2],[67.5,39.5],[67.7,39.6],[68.5,39.6],[68.6,39.8],[68.9,39.9],[68.8,40.0],[69.0,40.1],[68.6,40.1],[69.0,40.2],[69.2,40.2],[69.3,40.3],[69.3,40.6],[69.4,40.8],[69.6,40.7],[70.0,40.8],[70.3,40.9],[70.4,41.0],[70.8,40.7],[70.4,40.4],[70.7,40.2],[71.0,40.2],[70.6,40.1],[70.6,40.0],[70.1,40.2],[69.5,40.1],[69.5,39.9],[69.3,39.9],[69.3,39.7],[69.5,39.5],[70.5,39.6],[70.7,39.5],[71.0,39.4],[71.4,39.6],[71.7,39.4],[71.8,39.3],[72.0,39.4],[72.2,39.2],[72.5,39.4],[73.2,39.4],[73.5,39.5],[73.6,39.4],[73.7,39.1],[73.8,39.0],[73.7,38.9],[73.8,38.6],[74.0,38.5],[74.2,38.7],[74.8,38.5],[74.8,38.2],[74.9,37.8],[74.9,37.6],[75.1,37.4],[74.9,37.2],[74.4,37.4],[73.7,37.2],[73.7,37.4],[73.6,37.5],[73.2,37.4],[71.7,36.7],[71.5,36.9],[71.4,37.1],[71.5,37.8],[71.5,37.9],[71.3,37.9],[71.3,38.3],[70.9,38.5],[70.6,38.3],[70.2,37.9],[70.2,37.7],[70.0,37.5],[69.8,37.6],[69.5,37.5],[69.4,37.3],[69.3,37.1],[68.9,37.3],[68.4,37.1],[68.3,37.0],[68.0,37.0],[67.8,37.2]],[[70.7,40.9],[70.6,41.0],[70.7,40.9]],[[70.7,39.8],[70.5,39.8],[70.7,39.8]],[[121.0,22.6],[120.9,22.1],[120.7,22.0],[120.6,22.3],[120.3,22.6],[120.1,23.1],[120.1,23.6],[121.0,24.9],[121.6,25.3],[121.9,25.0],[121.8,24.8],[121.4,23.2],[121.0,22.6]],[[118.4,24.5],[118.3,24.5],[118.4,24.5]],[[80.0,9.6],[79.9,9.7],[80.0,9.6]],[[79.9,9.1],[79.8,9.1],[79.9,9.1]],[[80.0,9.8],[80.2,9.8],[80.7,9.4],[81.2,8.7],[81.8,7.4],[81.9,7.0],[81.7,6.5],[81.4,6.2],[80.5,6.0],[80.1,6.2],[80.0,6.6],[79.7,8.1],[79.9,8.7],[79.9,8.9],[80.1,9.2],[80.1,9.4],[80.4,9.5],[80.0,9.7],[80.0,9.8]],[[126.6,37.8],[126.9,38.2],[127.2,38.3],[128.0,38.3],[128.4,38.6],[128.6,38.2],[129.3,37.3],[129.4,36.9],[129.4,36.1],[129.5,36.0],[129.5,35.7],[129.3,35.3],[129.1,35.1],[128.5,35.1],[128.4,34.9],[128.2,34.9],[128.0,35.0],[127.7,35.0],[127.7,34.8],[127.4,34.8],[127.5,34.6],[127.3,34.5],[127.2,34.6],[127.2,34.8],[126.9,34.4],[126.5,34.4],[126.3,34.7],[126.5,34.7],[126.5,34.8],[126.4,34.9],[126.3,35.1],[126.5,35.5],[126.6,35.6],[126.5,35.7],[126.8,35.9],[126.5,36.2],[126.5,36.7],[126.2,36.7],[126.3,37.0],[126.6,37.0],[126.8,36.9],[127.0,36.9],[126.8,37.1],[126.6,37.6],[126.6,37.8]],[[128.7,34.8],[128.5,34.9],[128.7,35.0],[128.7,34.8]],[[128.1,34.8],[127.9,34.8],[127.8,34.9],[128.0,34.9],[128.1,34.8]],[[126.2,34.4],[126.1,34.4],[126.3,34.5],[126.2,34.4]],[[126.5,37.7],[126.4,37.6],[126.4,37.8],[126.5,37.7]],[[126.8,34.3],[126.7,34.4],[126.8,34.3]],[[126.4,36.5],[126.4,36.6],[126.4,36.5]],[[126.2,34.7],[126.0,34.8],[126.2,34.7]],[[130.9,37.5],[130.8,37.5],[130.9,37.5]],[[126.3,33.2],[126.2,33.3],[126.3,33.5],[126.7,33.5],[126.9,33.4],[126.7,33.3],[126.3,33.2]],[[41.5,-1.7],[41.0,-0.7],[41.0,2.8],[41.3,3.2],[41.9,4.0],[42.2,4.2],[42.8,4.3],[43.1,4.6],[43.5,4.8],[43.9,4.9],[44.9,4.9],[47.7,7.8],[48.1,8.2],[48.8,9.2],[48.9,9.6],[48.9,11.0],[49.1,11.3],[50.1,11.5],[50.5,11.7],[50.6,11.9],[51.2,11.8],[51.2,11.7],[51.1,11.3],[51.1,10.7],[51.1,10.5],[51.2,10.5],[51.4,10.4],[51.0,10.4],[50.9,9.9],[50.8,9.4],[49.4,7.0],[48.6,5.5],[48.0,4.5],[46.0,2.5],[44.9,1.8],[43.7,0.9],[42.0,-1.0],[41.5,-1.7]],[[159.7,-8.5],[159.6,-8.4],[159.7,-8.5]],[[166.9,-11.7],[166.8,-11.6],[166.9,-11.7]],[[166.1,-10.8],[165.8,-10.8],[165.9,-10.7],[166.1,-10.7],[166.1,-10.8]],[[160.6,-11.8],[160.4,-11.8],[160.0,-11.5],[160.6,-11.8]],[[161.6,-9.6],[161.4,-9.7],[161.4,-9.4],[161.6,-9.6]],[[159.2,-9.1],[159.0,-9.1],[159.2,-9.0],[159.2,-9.1]],[[160.2,-9.0],[160.4,-9.1],[160.3,-9.2],[160.1,-9.0],[160.2,-9.0]],[[157.8,-8.2],[157.9,-8.5],[157.8,-8.5],[157.6,-8.3],[157.2,-8.2],[157.4,-8.0],[157.8,-8.2]],[[158.1,-8.7],[157.9,-8.7],[158.0,-8.5],[158.1,-8.6],[158.1,-8.7]],[[157.4,-8.7],[157.2,-8.5],[157.4,-8.5],[157.3,-8.7],[157.4,-8.7]],[[156.7,-7.9],[156.5,-7.7],[156.6,-7.6],[156.8,-7.8],[156.7,-7.9]],[[156.6,-8.2],[156.6,-8.0],[156.6,-8.2]],[[157.2,-8.1],[157.0,-8.0],[157.1,-7.9],[157.2,-8.0],[157.2,-8.1]],[[155.8,-7.1],[155.7,-7.0],[155.8,-7.1]],[[157.7,-8.8],[157.4,-8.7],[157.7,-8.8]],[[159.8,-9.3],[160.5,-9.5],[160.8,-9.7],[160.8,-9.9],[159.8,-9.8],[159.6,-9.5],[159.6,-9.3],[159.8,-9.3]],[[159.9,-8.5],[158.9,-8.0],[158.6,-7.8],[158.5,-7.5],[159.4,-8.0],[159.8,-8.3],[159.9,-8.5]],[[157.5,-7.3],[157.3,-7.4],[156.9,-7.2],[156.5,-6.8],[156.6,-6.6],[157.0,-6.9],[157.2,-7.2],[157.5,-7.3]],[[160.8,-8.3],[161.0,-8.6],[161.0,-8.8],[161.2,-9.1],[161.4,-9.6],[160.8,-9.0],[160.6,-8.4],[160.8,-8.3]],[[161.7,-10.4],[162.0,-10.5],[162.3,-10.7],[162.2,-10.8],[161.9,-10.8],[161.5,-10.6],[161.5,-10.4],[161.3,-10.3],[161.5,-10.2],[161.7,-10.4]],[[104.0,1.3],[103.7,1.3],[103.9,1.4],[104.0,1.3]],[[55.5,-4.7],[55.4,-4.7],[55.5,-4.7]],[[52.0,19.0],[49.2,18.6],[48.9,18.5],[48.3,18.2],[48.0,18.0],[47.6,17.4],[47.4,17.1],[47.1,16.9],[46.9,17.1],[46.7,17.3],[46.3,17.2],[44.8,17.4],[43.9,17.3],[43.5,17.5],[43.4,17.5],[43.2,17.3],[43.1,16.7],[43.0,16.5],[42.8,16.4],[42.7,16.7],[42.0,17.7],[41.8,17.9],[41.2,18.7],[40.8,19.7],[40.1,20.3],[39.7,20.4],[39.1,21.3],[39.1,21.5],[39.0,21.8],[39.1,22.6],[38.5,23.7],[38.1,24.1],[37.4,24.5],[37.2,24.8],[37.2,25.1],[36.9,25.6],[36.5,26.1],[36.2,26.6],[35.2,28.0],[34.6,28.1],[34.8,28.5],[35.0,29.4],[36.1,29.2],[36.5,29.5],[36.7,29.8],[37.5,30.0],[37.6,30.3],[38.0,30.5],[37.0,31.5],[39.4,32.1],[40.5,31.9],[42.1,31.1],[44.7,29.2],[47.1,29.0],[47.5,28.8],[47.7,28.5],[48.4,28.5],[48.8,27.9],[48.8,27.7],[50.1,26.7],[50.0,26.7],[50.2,26.1],[50.1,26.0],[50.9,24.7],[51.0,24.6],[51.3,24.6],[51.4,24.5],[51.4,24.3],[51.6,24.3],[51.6,24.1],[52.6,22.9],[55.1,22.6],[55.3,22.5],[55.6,22.0],[55.0,20.0],[52.0,19.0]],[[145.9,43.5],[145.9,43.4],[145.9,43.5]],[[146.4,43.6],[146.3,43.6],[146.4,43.6]],[[137.2,55.1],[137.0,54.9],[136.7,55.0],[137.2,55.1]],[[150.6,59.0],[150.6,59.1],[150.7,59.1],[150.6,59.0]],[[130.7,42.3],[130.4,42.8],[130.9,42.9],[131.1,43.0],[131.3,43.4],[131.2,43.7],[131.3,44.1],[131.0,44.8],[131.1,44.9],[131.4,45.0],[131.8,45.3],[132.9,45.0],[133.1,45.1],[133.2,45.5],[133.4,45.6],[133.5,45.9],[133.7,46.0],[133.9,46.3],[133.9,46.5],[134.2,47.1],[134.2,47.3],[134.5,47.5],[134.7,47.7],[134.6,48.1],[134.7,48.2],[134.5,48.4],[134.2,48.4],[133.6,48.1],[133.0,48.1],[132.6,47.8],[131.8,47.7],[130.9,47.8],[130.7,48.0],[130.8,48.2],[130.8,48.4],[130.6,48.6],[130.6,48.9],[130.2,48.9],[129.4,49.4],[129.1,49.4],[128.8,49.5],[128.7,49.6],[128.2,49.6],[127.8,49.6],[127.6,49.8],[127.5,50.0],[127.6,50.2],[127.3,50.4],[127.3,50.7],[127.0,51.0],[126.3,52.3],[126.0,52.6],[126.0,52.7],[125.7,52.9],[125.6,53.1],[125.0,53.2],[124.8,53.1],[123.7,53.5],[123.3,53.6],[121.0,53.3],[120.1,52.8],[120.2,52.6],[120.5,52.6],[120.7,52.5],[120.7,52.2],[120.5,51.9],[120.1,51.6],[119.3,50.6],[119.2,50.4],[119.3,50.3],[119.3,50.1],[118.5,49.8],[117.9,49.5],[117.0,49.7],[116.3,50.0],[115.4,49.9],[114.9,50.2],[114.4,50.3],[113.5,49.9],[112.9,49.6],[111.3,49.4],[110.8,49.2],[108.6,49.3],[108.0,49.6],[107.9,49.9],[107.8,50.0],[107.3,50.0],[106.6,50.3],[106.2,50.3],[105.4,50.5],[104.3,50.3],[104.1,50.1],[103.5,50.2],[102.9,50.3],[102.3,50.5],[102.2,51.1],[102.2,51.3],[100.5,51.7],[99.9,51.8],[98.9,52.1],[98.8,51.9],[98.3,51.7],[97.9,51.3],[97.8,51.0],[98.0,50.7],[98.3,50.5],[98.2,50.2],[98.1,50.1],[97.7,49.9],[97.4,49.8],[97.1,49.8],[97.0,49.9],[96.0,50.0],[95.1,49.9],[94.9,50.0],[94.7,50.0],[94.3,50.3],[94.2,50.6],[93.1,50.6],[93.0,50.7],[92.7,50.7],[92.3,50.9],[92.1,50.7],[91.8,50.7],[91.4,50.5],[91.0,50.4],[90.0,50.1],[89.9,50.0],[89.6,49.9],[89.7,49.7],[89.2,49.6],[89.0,49.5],[88.9,49.5],[88.2,49.5],[88.1,49.3],[87.9,49.2],[87.3,49.1],[86.7,49.6],[86.7,49.7],[86.5,49.7],[86.1,49.5],[85.2,49.6],[85.0,50.0],[84.6,50.2],[84.3,50.2],[84.0,50.8],[83.6,50.9],[83.3,51.0],[82.8,50.9],[82.5,50.7],[81.6,50.7],[81.4,50.8],[81.4,51.0],[81.1,51.0],[81.1,51.2],[80.7,51.3],[80.5,51.2],[80.3,50.9],[80.0,50.8],[79.2,51.9],[77.9,53.3],[76.5,54.1],[76.7,54.1],[76.8,54.4],[75.4,54.1],[75.2,53.9],[74.7,53.8],[74.3,53.5],[73.9,53.6],[73.5,53.5],[73.3,53.5],[73.4,53.8],[73.7,53.9],[73.6,54.1],[73.4,54.0],[72.7,54.1],[72.6,54.1],[72.5,53.9],[72.2,54.3],[72.0,54.2],[71.1,54.2],[71.2,54.5],[71.1,54.7],[70.7,55.3],[70.2,55.2],[69.5,55.4],[69.0,55.4],[68.2,55.2],[68.2,55.0],[65.5,54.6],[65.2,54.5],[65.1,54.3],[64.2,54.4],[62.0,54.0],[61.2,54.0],[61.0,53.7],[61.2,53.5],[61.5,53.6],[61.4,53.5],[61.2,53.4],[61.3,53.3],[62.0,53.1],[62.0,52.9],[61.2,53.0],[61.0,52.9],[60.8,52.7],[61.0,52.4],[60.8,52.2],[60.0,51.9],[60.6,51.6],[61.4,51.4],[61.6,51.2],[61.5,51.0],[61.2,50.8],[60.6,50.7],[60.3,50.7],[60.1,50.9],[59.5,50.5],[59.5,50.6],[58.8,50.7],[58.5,51.0],[58.2,51.1],[57.8,51.1],[57.6,50.9],[57.3,51.0],[57.0,51.1],[56.6,51.0],[55.7,50.6],[54.7,51.0],[54.5,51.0],[54.6,50.7],[54.5,50.5],[54.4,50.8],[54.2,51.0],[53.5,51.4],[52.6,51.5],[52.3,51.7],[52.0,51.7],[51.6,51.5],[51.3,51.5],[51.2,51.6],[50.9,51.7],[50.1,51.2],[49.5,51.1],[49.3,50.9],[48.9,50.6],[48.7,50.6],[48.8,50.1],[48.8,49.9],[48.4,49.8],[47.6,50.4],[47.4,50.3],[46.9,49.7],[46.8,49.4],[47.0,49.2],[46.6,48.6],[46.9,48.3],[47.1,48.2],[47.1,48.0],[47.3,47.7],[48.1,47.8],[48.6,47.3],[49.0,46.7],[48.5,46.7],[48.6,46.6],[49.2,46.3],[49.1,46.2],[48.7,46.1],[48.8,45.9],[48.6,45.9],[47.8,45.7],[47.5,45.7],[47.5,45.5],[47.2,45.0],[47.1,44.8],[46.8,44.7],[46.7,44.5],[47.2,44.2],[47.4,44.0],[47.5,43.6],[47.6,43.9],[47.5,43.5],[47.5,43.0],[48.5,41.9],[48.4,41.7],[47.9,41.2],[47.5,41.2],[47.3,41.3],[47.1,41.5],[46.8,41.8],[46.6,41.8],[45.7,42.2],[45.7,42.5],[45.3,42.5],[44.9,42.8],[44.5,42.8],[44.0,42.6],[43.7,42.6],[43.8,42.8],[43.1,43.0],[42.9,43.1],[42.3,43.2],[41.6,43.2],[40.6,43.5],[40.1,43.5],[39.9,43.5],[38.7,44.3],[38.3,44.4],[37.9,44.7],[37.6,44.7],[37.2,45.0],[36.6,45.1],[36.9,45.2],[36.7,45.4],[37.0,45.4],[37.2,45.3],[37.6,45.4],[37.6,45.5],[38.0,46.0],[38.1,46.0],[38.4,46.1],[38.1,46.4],[37.8,46.5],[38.2,46.7],[38.5,46.7],[38.6,46.9],[39.3,47.1],[39.0,47.3],[38.7,47.1],[38.8,47.3],[38.2,47.1],[38.3,47.3],[38.2,47.3],[38.3,47.6],[38.6,47.7],[38.9,47.9],[39.7,47.8],[39.8,48.0],[40.0,48.2],[39.9,48.3],[39.8,48.5],[39.7,48.7],[39.8,48.8],[40.0,48.8],[39.8,48.9],[40.1,49.2],[40.0,49.6],[39.8,49.6],[39.5,49.7],[38.3,50.0],[38.1,49.9],[37.7,50.1],[37.6,50.3],[37.3,50.4],[36.6,50.2],[36.1,50.4],[35.5,50.4],[35.4,50.6],[35.4,50.8],[35.3,51.0],[35.1,51.2],[34.8,51.2],[34.2,51.3],[34.1,51.6],[34.4,51.7],[33.9,52.2],[33.3,52.4],[32.9,52.3],[32.5,52.3],[32.3,52.1],[32.0,52.0],[31.8,52.1],[31.6,52.3],[31.6,52.7],[31.4,52.9],[31.4,53.1],[31.7,53.2],[32.1,53.1],[32.6,53.3],[32.7,53.5],[32.2,53.8],[31.8,53.8],[31.8,54.0],[31.4,54.2],[31.1,54.5],[31.1,54.6],[30.8,54.8],[31.0,55.1],[30.8,55.3],[30.9,55.5],[30.5,55.8],[30.0,55.8],[29.4,55.7],[29.4,55.9],[29.1,56.0],[28.8,55.9],[28.6,56.1],[28.1,56.1],[28.2,56.3],[28.1,56.5],[27.9,56.9],[27.6,56.9],[27.8,57.2],[27.5,57.5],[27.4,57.5],[27.5,57.7],[27.8,57.8],[27.5,58.2],[27.5,58.4],[27.4,58.8],[28.1,59.4],[28.1,59.8],[28.3,59.7],[28.5,59.9],[28.9,59.8],[29.0,59.9],[29.7,60.0],[30.1,59.9],[29.7,60.2],[29.4,60.2],[28.8,60.3],[28.5,60.5],[28.6,60.6],[27.8,60.5],[29.2,61.3],[30.9,62.3],[31.3,62.6],[31.5,63.0],[31.0,63.3],[30.1,63.7],[30.4,64.0],[30.5,64.1],[30.0,64.4],[30.1,64.6],[29.6,65.0],[29.8,65.1],[29.6,65.2],[29.7,65.6],[30.0,65.7],[29.9,66.0],[29.1,66.8],[29.2,67.1],[29.9,67.5],[29.8,67.8],[29.3,68.1],[28.7,68.2],[28.5,68.5],[28.8,68.8],[28.4,68.9],[29.2,69.1],[29.4,69.3],[30.1,69.4],[30.2,69.6],[30.8,69.5],[30.9,69.7],[32.4,69.9],[32.9,69.8],[32.9,69.6],[32.2,69.7],[32.3,69.5],[33.5,69.4],[33.3,69.1],[33.6,69.3],[35.9,69.2],[37.7,68.7],[38.7,68.3],[39.6,68.1],[39.8,68.1],[40.4,67.8],[41.0,67.7],[41.1,67.4],[41.4,67.2],[41.3,66.9],[40.5,66.5],[40.1,66.3],[38.6,66.1],[35.5,66.4],[34.8,66.6],[34.5,66.5],[34.1,66.7],[33.1,66.8],[32.9,67.0],[32.4,67.2],[31.9,67.2],[32.5,67.0],[32.9,66.8],[33.2,66.7],[33.4,66.5],[33.7,66.4],[33.4,66.3],[34.1,66.2],[34.7,66.0],[34.8,65.8],[34.5,65.3],[35.0,64.8],[34.9,64.6],[35.3,64.4],[35.6,64.4],[36.1,64.2],[36.4,64.0],[37.4,63.8],[38.0,64.0],[38.0,64.2],[37.7,64.4],[37.3,64.4],[36.6,64.8],[36.5,64.9],[36.8,65.0],[37.0,65.2],[37.5,65.1],[38.0,64.9],[38.4,64.9],[39.6,64.6],[40.2,64.8],[40.4,64.8],[39.8,65.5],[40.7,66.0],[41.5,66.1],[42.1,66.5],[42.3,66.5],[43.5,66.3],[43.5,66.1],[43.8,66.1],[44.1,66.0],[44.1,66.2],[44.3,66.5],[44.4,66.8],[44.4,67.0],[43.8,67.2],[44.2,68.0],[44.2,68.2],[43.4,68.6],[45.1,68.6],[45.9,68.5],[46.4,68.1],[46.7,67.8],[45.5,67.8],[44.9,67.5],[45.1,67.3],[45.6,67.2],[45.9,66.9],[46.5,66.8],[47.5,66.9],[47.7,67.0],[47.9,67.6],[48.9,67.7],[48.7,67.9],[49.0,67.8],[50.8,68.3],[52.0,68.5],[52.3,68.5],[52.3,68.3],[52.7,68.4],[52.5,68.6],[52.7,68.7],[53.8,69.0],[54.4,69.0],[53.9,68.9],[54.0,68.8],[53.8,68.6],[53.9,68.4],[53.3,68.3],[53.5,68.3],[54.5,68.3],[54.7,68.2],[54.9,68.4],[55.4,68.6],[55.9,68.6],[56.9,68.6],[58.9,69.0],[59.4,68.7],[59.1,68.6],[59.3,68.4],[59.7,68.3],[59.9,68.4],[59.9,68.7],[60.5,68.7],[60.8,68.9],[60.9,69.2],[60.3,69.5],[60.3,69.7],[60.8,69.8],[63.4,69.7],[64.2,69.5],[65.3,69.2],[67.0,68.9],[67.6,68.6],[68.5,68.3],[68.8,68.6],[69.1,69.0],[68.8,68.9],[68.4,69.1],[68.1,69.4],[67.8,69.5],[67.1,69.7],[66.9,69.5],[66.8,69.7],[66.9,70.0],[67.1,70.0],[67.2,70.5],[67.2,70.8],[66.8,70.8],[66.7,70.9],[66.8,71.1],[66.6,71.1],[66.9,71.3],[68.0,71.5],[68.5,71.8],[68.8,72.4],[69.4,73.0],[69.7,73.0],[69.9,72.9],[71.5,72.9],[72.8,72.7],[72.8,72.3],[72.6,72.0],[72.3,71.7],[71.9,71.5],[72.1,71.3],[72.6,71.2],[72.7,70.8],[72.7,70.5],[72.5,70.3],[72.6,69.8],[72.5,69.1],[72.7,68.9],[73.5,68.6],[73.1,68.1],[73.2,67.9],[73.0,67.7],[72.6,67.6],[71.8,67.0],[71.4,67.0],[71.5,66.8],[70.7,66.5],[70.4,66.6],[70.6,66.7],[70.1,66.8],[69.9,66.8],[69.0,66.8],[69.2,66.6],[70.3,66.3],[71.2,66.4],[71.9,66.2],[72.3,66.3],[72.4,66.6],[73.8,67.0],[74.0,67.3],[74.7,67.7],[74.8,68.0],[74.4,68.4],[74.6,68.8],[75.1,68.9],[76.5,69.0],[77.1,68.6],[77.3,68.3],[77.2,67.9],[77.3,67.7],[77.7,67.6],[78.0,67.6],[78.9,67.6],[77.6,67.8],[77.5,68.0],[77.8,68.2],[78.0,68.3],[77.7,68.9],[76.0,69.2],[75.6,69.2],[75.0,69.1],[74.0,69.1],[73.8,69.2],[73.8,69.5],[73.6,69.7],[73.8,70.2],[74.2,70.5],[74.3,70.7],[73.5,71.3],[73.2,71.4],[73.7,71.8],[74.8,72.1],[75.0,72.2],[75.1,72.5],[74.8,72.8],[75.2,72.8],[75.5,72.7],[75.7,72.3],[75.3,72.0],[75.5,71.7],[75.3,71.4],[76.1,71.2],[77.6,71.2],[78.1,71.0],[78.9,70.9],[78.5,71.0],[78.2,71.3],[76.4,71.5],[76.0,71.9],[76.9,72.0],[77.5,71.8],[78.2,71.9],[78.0,72.1],[77.5,72.1],[78.0,72.3],[78.5,72.4],[79.4,72.4],[80.8,72.1],[81.5,71.8],[83.0,71.8],[83.2,71.7],[83.0,71.5],[82.5,71.3],[82.3,71.1],[82.3,70.9],[82.2,70.6],[82.2,70.4],[82.7,70.9],[83.0,70.9],[83.0,70.6],[82.7,70.3],[82.9,70.1],[83.1,70.1],[83.3,70.3],[83.7,70.4],[83.7,70.7],[83.3,71.0],[83.3,71.3],[83.5,71.5],[83.5,71.7],[83.2,71.9],[82.8,71.9],[82.3,72.1],[82.2,72.2],[80.8,72.5],[80.7,72.7],[80.8,73.0],[80.5,73.1],[80.4,73.3],[80.6,73.5],[81.5,73.6],[85.5,73.7],[86.0,73.9],[86.6,73.9],[87.0,73.9],[85.8,73.5],[86.1,73.3],[86.7,73.1],[85.9,73.4],[86.1,73.5],[87.1,73.6],[87.5,73.8],[87.2,73.9],[86.7,74.2],[86.2,74.3],[86.4,74.5],[87.2,74.4],[86.4,74.6],[85.8,74.7],[86.1,74.7],[86.7,74.7],[87.0,74.8],[87.4,74.9],[86.9,75.1],[87.2,75.2],[87.7,75.1],[90.2,75.6],[94.1,75.9],[92.9,75.9],[93.4,76.1],[95.6,76.1],[96.1,76.1],[95.7,75.9],[96.5,76.0],[96.9,75.9],[98.8,76.2],[99.8,76.0],[99.6,75.8],[99.7,75.9],[99.8,76.1],[98.8,76.5],[101.7,76.5],[100.9,76.6],[101.0,77.0],[102.6,77.5],[104.0,77.7],[106.0,77.5],[105.4,77.2],[104.3,77.1],[105.3,77.1],[105.7,77.0],[106.2,77.0],[107.3,77.0],[107.2,76.8],[106.4,76.5],[107.6,76.5],[107.9,76.6],[108.2,76.7],[111.1,76.7],[111.9,76.5],[111.9,76.4],[112.3,76.4],[112.6,76.4],[112.7,76.2],[112.7,76.0],[113.0,76.1],[113.0,76.2],[113.3,76.2],[113.6,75.9],[113.9,75.9],[113.6,75.6],[112.5,75.8],[113.0,75.6],[113.2,75.6],[113.6,75.5],[113.6,75.3],[112.9,75.0],[110.4,74.5],[109.8,74.3],[109.8,74.2],[109.1,74.0],[108.2,73.7],[107.3,73.6],[106.8,73.4],[106.2,73.3],[105.7,73.0],[105.1,72.8],[105.7,72.8],[106.3,73.1],[107.8,73.2],[109.6,73.5],[110.9,73.7],[109.8,73.7],[109.9,73.9],[110.3,74.0],[110.9,74.0],[111.1,74.0],[111.5,74.0],[111.2,74.0],[111.8,73.8],[112.4,73.7],[112.8,73.8],[112.8,74.0],[113.2,73.8],[113.4,73.7],[113.2,73.5],[113.5,73.3],[113.5,73.0],[113.2,72.9],[113.2,72.7],[113.7,72.6],[113.4,72.7],[113.3,72.9],[113.5,73.0],[113.6,73.3],[113.9,73.3],[113.5,73.4],[113.9,73.5],[115.3,73.7],[118.5,73.6],[118.9,73.5],[118.5,73.5],[119.0,73.1],[119.9,73.0],[121.8,73.0],[122.5,72.9],[122.8,72.9],[122.5,73.0],[123.3,73.0],[123.5,73.2],[123.3,73.5],[123.5,73.7],[124.4,73.8],[125.6,73.5],[126.2,73.5],[126.3,73.4],[126.5,73.3],[127.0,73.5],[127.7,73.5],[129.1,73.1],[128.6,72.9],[129.0,72.9],[129.2,72.7],[128.5,72.5],[129.1,72.5],[129.4,72.3],[129.3,72.1],[127.8,72.4],[128.9,71.8],[129.2,71.9],[129.5,71.7],[128.9,71.7],[129.8,71.1],[131.2,70.7],[131.4,70.8],[132.0,71.2],[132.1,71.5],[132.7,71.9],[133.1,71.6],[134.1,71.4],[134.7,71.4],[135.6,71.6],[136.1,71.6],[137.1,71.4],[137.8,71.2],[138.0,71.2],[138.1,71.4],[137.9,71.4],[138.1,71.6],[138.8,71.6],[139.2,71.4],[140.0,71.5],[139.7,71.7],[139.6,71.9],[139.8,72.2],[140.2,72.2],[139.6,72.2],[139.2,72.2],[139.5,72.5],[140.4,72.5],[141.1,72.6],[140.7,72.8],[141.3,72.9],[142.1,72.7],[143.5,72.7],[146.1,72.5],[146.2,72.3],[144.9,72.4],[144.2,72.3],[144.5,72.2],[145.0,72.3],[146.6,72.3],[146.8,72.2],[146.0,72.0],[146.1,72.2],[145.8,72.2],[145.4,71.9],[145.1,71.9],[145.0,71.8],[145.8,71.8],[146.4,71.9],[147.3,72.3],[148.4,72.3],[149.5,72.2],[150.0,72.0],[149.0,71.8],[150.1,71.5],[150.6,71.5],[150.2,71.3],[151.2,71.4],[151.6,71.3],[152.1,71.0],[151.8,71.0],[152.5,70.8],[156.7,71.1],[158.0,71.0],[158.7,70.9],[159.7,70.7],[160.0,70.4],[159.7,69.9],[160.1,69.7],[160.7,69.7],[160.9,69.5],[161.0,69.1],[161.3,69.0],[161.1,68.7],[160.9,68.5],[161.2,68.7],[161.5,68.8],[161.5,69.2],[161.9,69.5],[162.4,69.7],[163.9,69.7],[164.5,69.6],[166.8,69.5],[167.6,69.7],[167.9,69.7],[168.2,69.6],[168.3,69.3],[169.3,69.1],[169.6,68.8],[170.5,68.8],[171.0,69.0],[170.7,69.4],[170.2,69.6],[170.9,70.1],[172.6,70.0],[173.1,69.9],[173.3,69.9],[175.8,69.9],[176.9,69.7],[178.8,69.4],[179.9,69.0],[180,65.1],[178.7,64.6],[177.8,64.7],[176.9,65.1],[176.4,65.1],[177.0,65.0],[177.2,64.8],[176.1,65.0],[175.4,64.8],[174.6,64.7],[175.7,64.8],[175.9,64.9],[176.2,64.8],[176.3,64.7],[176.8,64.6],[177.4,64.8],[177.4,64.4],[177.9,64.2],[178.2,64.3],[178.4,64.3],[178.7,64.0],[178.7,63.7],[178.4,63.6],[179.3,63.2],[179.3,63.0],[179.5,62.9],[179.5,62.6],[179.0,62.3],[178.0,62.5],[177.3,62.6],[177.3,62.8],[177.1,62.8],[177.0,62.7],[177.2,62.6],[176.7,62.5],[174.5,61.8],[173.6,61.7],[173.1,61.4],[172.9,61.5],[172.9,61.3],[172.7,61.3],[172.4,61.1],[170.6,60.4],[170.4,60.0],[170.2,60.0],[169.3,60.6],[168.5,60.6],[167.2,60.4],[166.2,59.9],[166.2,60.1],[166.3,60.4],[166.2,60.5],[165.3,60.1],[164.8,59.8],[164.5,60.1],[164.2,60.0],[163.7,60.0],[163.3,59.7],[163.3,59.3],[163.0,59.1],[163.0,59.0],[162.1,58.5],[162.0,58.1],[162.1,57.9],[162.4,57.8],[162.7,58.0],[163.2,57.8],[163.2,57.6],[162.8,57.3],[162.8,56.8],[163.1,56.7],[163.2,56.6],[163.3,56.2],[163.1,56.0],[162.6,56.2],[162.9,56.5],[162.6,56.5],[162.5,56.2],[162.2,56.1],[161.7,55.5],[161.8,55.2],[162.0,55.0],[162.1,54.8],[161.7,54.5],[160.9,54.6],[160.1,54.2],[159.8,53.8],[160.0,53.3],[159.1,53.1],[158.8,52.9],[158.6,53.0],[158.5,52.4],[158.1,51.8],[156.8,51.0],[156.5,51.3],[156.4,52.4],[156.1,52.9],[155.9,53.7],[155.6,54.9],[155.6,55.4],[156.0,56.7],[156.8,57.3],[157.0,57.6],[156.8,57.8],[157.0,57.8],[157.4,57.8],[158.0,58.0],[158.3,58.0],[159.6,58.8],[159.8,59.1],[161.8,60.1],[162.0,60.4],[163.6,60.9],[163.6,61.1],[163.9,61.2],[164.0,61.4],[163.8,61.6],[164.1,61.9],[164.2,62.3],[164.6,62.5],[165.2,62.4],[165.4,62.5],[164.3,62.7],[163.3,62.5],[163.0,61.9],[163.3,61.7],[163.1,61.6],[162.9,61.7],[162.4,61.7],[161.0,61.0],[160.8,60.8],[160.2,60.7],[160.4,61.0],[159.8,61.0],[160.3,61.8],[160.2,61.9],[159.7,61.8],[159.2,61.9],[158.1,61.8],[157.5,61.8],[156.8,61.5],[156.6,61.3],[154.6,60.1],[154.4,59.9],[154.2,59.5],[154.6,59.5],[155.0,59.5],[155.2,59.3],[154.8,59.2],[154.5,59.2],[154.0,59.1],[153.7,59.2],[152.9,58.9],[152.3,59.0],[152.1,58.9],[151.3,58.9],[151.5,59.2],[152.0,59.2],[152.2,59.3],[151.8,59.3],[151.5,59.5],[151.2,59.6],[150.7,59.5],[150.5,59.5],[150.5,59.6],[149.6,59.8],[149.3,59.7],[149.1,59.6],[148.7,59.5],[149.0,59.4],[148.7,59.3],[148.3,59.4],[147.9,59.4],[147.5,59.3],[146.5,59.5],[146.3,59.2],[145.9,59.2],[145.8,59.4],[144.1,59.4],[142.6,59.2],[142.0,59.0],[141.3,58.5],[141.0,58.4],[140.7,58.2],[140.5,57.9],[140.0,57.7],[139.8,57.5],[138.7,57.0],[137.7,56.1],[135.3,54.9],[135.3,54.7],[135.8,54.6],[136.7,54.6],[136.8,54.5],[136.7,53.8],[137.0,53.9],[137.3,54.0],[137.1,54.2],[137.5,54.3],[137.4,54.1],[137.8,53.9],[137.2,53.6],[137.7,53.6],[138.2,53.7],[138.5,54.0],[138.4,53.7],[138.2,53.5],[138.5,53.6],[138.7,53.9],[138.7,54.3],[139.1,54.2],[139.7,54.3],[140.2,54.0],[140.3,53.8],[140.7,53.6],[141.4,53.3],[141.2,53.0],[140.8,53.1],[141.3,52.6],[141.1,52.4],[141.4,52.2],[141.4,51.9],[140.8,51.4],[140.5,50.8],[140.6,50.0],[140.5,49.8],[140.4,49.0],[140.2,48.5],[140.0,48.3],[139.4,47.9],[139.0,47.4],[138.6,47.1],[137.8,45.9],[136.8,45.2],[134.9,43.4],[133.7,42.8],[133.1,42.7],[132.3,42.9],[132.3,43.2],[132.0,43.1],[131.9,43.2],[131.9,43.3],[131.7,43.2],[131.2,42.6],[130.8,42.7],[130.7,42.3]],[[142.8,54.4],[143.0,54.1],[142.9,53.9],[143.3,53.2],[143.3,52.7],[143.2,52.1],[143.3,51.6],[143.5,51.4],[143.7,50.5],[144.3,49.3],[144.4,49.0],[144.7,48.9],[144.7,48.7],[144.5,48.9],[144.1,49.2],[143.7,49.3],[143.1,49.2],[142.7,48.2],[142.6,47.9],[142.6,47.7],[142.9,47.4],[143.2,46.8],[143.4,46.8],[143.6,46.4],[143.5,46.2],[143.3,46.5],[142.6,46.7],[142.4,46.5],[142.2,46.1],[142.0,46.0],[141.9,46.2],[141.9,46.7],[142.0,47.0],[142.0,47.6],[142.1,47.8],[142.1,48.3],[141.9,48.6],[142.1,49.6],[142.2,50.2],[142.1,50.5],[142.2,51.0],[142.1,51.4],[141.7,51.9],[141.7,52.4],[141.9,52.8],[141.8,53.4],[142.1,53.5],[142.4,53.4],[142.6,53.5],[142.7,53.9],[142.5,54.1],[142.8,54.4]],[[168.0,54.6],[167.4,54.9],[168.0,54.6]],[[137.9,55.1],[138.2,55.0],[137.8,54.7],[137.5,54.8],[137.2,54.8],[137.6,55.2],[137.9,55.1]],[[163.6,58.6],[163.4,58.5],[163.7,58.8],[163.8,59.0],[164.6,59.2],[164.7,59.0],[163.6,58.6]],[[166.7,54.8],[166.5,54.8],[166.2,54.9],[166.1,55.1],[165.8,55.3],[166.2,55.3],[166.4,55.0],[166.7,54.8]],[[154.8,49.3],[154.6,49.4],[154.9,49.6],[154.8,49.3]],[[156.4,50.7],[156.2,50.7],[156.5,50.9],[156.4,50.7]],[[155.9,50.3],[155.4,50.0],[155.2,50.2],[155.4,50.4],[155.8,50.5],[156.0,50.8],[156.1,50.6],[155.9,50.3]],[[154.1,48.8],[154.1,48.9],[154.1,48.8]],[[155.6,50.8],[155.5,50.9],[155.6,50.8]],[[153.1,47.8],[153.1,47.8],[153.1,47.8]],[[152.0,46.9],[151.8,46.8],[152.2,47.1],[152.0,46.9]],[[149.7,45.6],[149.4,45.6],[150.3,46.2],[150.2,46.0],[149.7,45.6]],[[148.6,45.3],[148.3,45.2],[147.9,45.0],[147.7,45.0],[147.1,44.5],[146.9,44.5],[147.2,44.8],[147.9,45.2],[148.0,45.4],[148.1,45.3],[148.8,45.5],[148.8,45.3],[148.6,45.3]],[[146.7,43.7],[146.6,43.8],[146.9,43.8],[146.7,43.7]],[[146.2,44.5],[146.6,44.4],[145.9,44.1],[145.4,43.7],[146.1,44.5],[146.2,44.5]],[[51.3,24.6],[51.0,24.6],[50.9,24.7],[50.8,25.4],[51.0,26.0],[51.3,26.1],[51.5,25.9],[51.5,25.5],[51.6,25.1],[51.4,24.7],[51.3,24.6]],[[121.1,18.6],[121.8,18.3],[122.3,18.5],[122.3,18.2],[122.2,17.8],[122.2,17.4],[122.5,17.2],[122.4,16.8],[122.1,16.2],[121.8,16.1],[121.6,15.9],[121.6,15.7],[121.4,15.3],[121.7,14.8],[121.7,14.5],[121.8,14.2],[122.1,13.9],[122.3,14.0],[122.2,14.2],[122.5,14.3],[122.8,14.3],[123.0,14.1],[123.1,13.8],[123.2,13.8],[123.3,14.0],[123.9,13.8],[123.6,13.7],[123.8,13.2],[124.1,13.0],[124.1,12.8],[124.0,12.6],[124.0,12.9],[123.7,12.9],[123.4,13.0],[123.2,13.4],[122.6,13.9],[122.5,13.8],[122.7,13.2],[122.5,13.3],[122.1,13.8],[121.7,13.9],[121.5,13.8],[121.3,13.7],[121.1,13.7],[120.6,14.0],[120.6,14.2],[120.9,14.5],[120.9,14.7],[120.6,14.8],[120.5,14.4],[120.0,15.0],[119.9,15.8],[119.8,16.0],[119.8,16.3],[120.2,16.1],[120.4,16.1],[120.3,16.6],[120.4,17.0],[120.4,17.5],[120.6,18.5],[121.1,18.6]],[[117.3,8.4],[117.3,8.7],[117.6,9.0],[118.1,9.3],[119.0,10.3],[119.2,10.4],[119.3,10.7],[119.3,11.0],[119.5,11.3],[119.7,10.6],[119.5,10.4],[119.3,10.2],[119.2,10.1],[118.8,9.9],[118.6,9.4],[118.3,9.2],[117.3,8.4]],[[122.5,11.6],[122.7,11.6],[122.9,11.5],[123.2,11.5],[123.1,11.3],[122.7,10.8],[122.0,10.5],[122.1,11.7],[121.9,11.8],[122.0,11.9],[122.5,11.6]],[[123.1,9.1],[123.0,9.1],[122.8,9.4],[122.6,9.5],[122.4,9.8],[122.5,10.0],[122.9,10.1],[122.8,10.4],[123.0,10.8],[123.2,11.0],[123.6,10.8],[123.2,9.9],[123.2,9.7],[123.3,9.4],[123.2,9.1],[123.1,9.1]],[[124.6,11.3],[124.8,11.4],[125.0,11.2],[125.0,10.8],[125.2,10.6],[125.3,10.3],[125.1,10.2],[125.0,10.4],[125.0,10.1],[124.8,10.1],[124.7,10.9],[124.5,10.9],[124.3,11.5],[124.6,11.3]],[[125.2,12.5],[125.3,12.3],[125.5,12.2],[125.5,11.9],[125.5,11.7],[125.7,11.1],[125.4,11.1],[125.2,11.3],[125.0,11.5],[125.0,11.7],[124.5,12.2],[124.3,12.4],[124.6,12.5],[125.2,12.5]],[[120.7,13.5],[121.0,13.5],[121.5,13.1],[121.5,12.8],[121.5,12.6],[121.3,12.3],[121.1,12.2],[120.8,12.8],[120.7,13.1],[120.5,13.3],[120.4,13.5],[120.7,13.5]],[[126.0,9.3],[126.3,8.8],[126.1,8.6],[126.4,8.5],[126.5,8.2],[126.4,7.8],[126.6,7.7],[126.6,7.3],[126.4,7.0],[126.2,6.9],[126.2,6.5],[126.1,6.5],[126.0,6.8],[125.8,7.3],[125.5,6.9],[125.4,6.7],[125.6,6.5],[125.7,6.0],[125.5,5.7],[125.2,5.8],[125.3,6.0],[125.1,5.9],[124.6,6.0],[124.2,6.2],[124.0,6.5],[124.0,6.9],[124.0,7.1],[124.2,7.3],[124.2,7.4],[123.7,7.8],[123.5,7.8],[123.4,7.4],[123.2,7.5],[123.1,7.7],[122.9,7.5],[122.8,7.7],[122.5,7.7],[122.2,7.0],[122.0,6.9],[121.9,7.2],[122.2,8.0],[122.9,8.2],[123.2,8.5],[123.6,8.7],[123.8,8.6],[123.9,8.2],[123.8,8.1],[124.2,8.2],[124.3,8.5],[124.6,8.5],[124.8,8.9],[124.9,9.0],[125.2,8.9],[125.4,9.0],[125.5,9.3],[125.4,9.7],[125.6,9.7],[126.0,9.3]],[[123.4,9.4],[123.4,9.9],[124.0,11.3],[124.0,10.4],[123.6,10.0],[123.4,9.4]],[[121.9,18.9],[121.9,19.0],[121.9,18.9]],[[121.5,19.4],[121.4,19.4],[121.5,19.4]],[[122.0,20.4],[122.0,20.5],[122.0,20.4]],[[121.9,20.8],[121.8,20.8],[121.9,20.8]],[[121.2,6.1],[121.4,6.0],[120.9,5.9],[121.0,6.1],[121.2,6.1]],[[117.1,7.9],[117.0,8.0],[117.1,7.9]],[[119.9,10.5],[119.8,10.6],[120.0,10.5],[119.9,10.5]],[[120.1,12.2],[120.3,12.1],[120.2,12.0],[120.0,12.0],[119.9,12.2],[119.9,12.3],[120.1,12.2]],[[120.0,11.7],[119.9,11.8],[119.9,12.0],[120.1,11.9],[120.0,11.7]],[[122.7,10.5],[122.5,10.6],[122.7,10.7],[122.7,10.5]],[[124.6,9.8],[124.4,9.7],[123.9,9.6],[123.8,9.8],[124.3,10.2],[124.6,10.0],[124.6,9.8]],[[120.2,5.3],[120.0,5.1],[119.8,5.1],[120.1,5.3],[120.2,5.3]],[[122.1,6.4],[121.9,6.5],[121.9,6.7],[122.3,6.6],[122.1,6.4]],[[126.1,9.8],[126.1,10.1],[126.1,9.9],[126.1,9.8]],[[125.7,9.9],[125.5,10.1],[125.5,10.3],[125.7,10.4],[125.7,9.9]],[[120.3,13.8],[120.1,13.8],[120.3,13.8]],[[121.9,13.5],[122.1,13.5],[122.0,13.2],[121.8,13.3],[121.9,13.5]],[[122.1,12.3],[122.0,12.2],[121.9,12.4],[122.1,12.7],[122.1,12.3]],[[122.7,12.3],[122.4,12.4],[122.7,12.4],[122.7,12.3]],[[123.3,12.8],[123.0,13.1],[123.3,12.8]],[[123.8,12.4],[123.6,12.6],[123.8,12.4]],[[123.7,12.3],[124.0,12.0],[124.0,11.8],[123.5,12.2],[123.2,11.9],[123.2,12.6],[123.7,12.3]],[[124.3,13.6],[124.2,13.5],[124.2,14.0],[124.3,13.9],[124.4,13.7],[124.3,13.6]],[[122.2,14.1],[122.0,14.2],[122.2,14.1]],[[122.0,15.0],[122.0,14.8],[121.9,14.7],[121.8,15.0],[122.0,15.0]],[[124.3,10.6],[124.4,10.6],[124.3,10.6]],[[125.3,10.0],[125.1,10.2],[125.3,10.0]],[[122.9,7.4],[122.8,7.3],[122.9,7.4]],[[125.8,7.0],[125.7,7.2],[125.8,7.0]],[[124.6,11.5],[124.4,11.7],[124.6,11.6],[124.6,11.5]],[[124.8,9.1],[124.6,9.2],[124.8,9.1]],[[121.2,19.1],[121.2,19.2],[121.2,19.1]],[[119.9,11.5],[119.8,11.4],[119.9,11.5]],[[123.8,11.3],[123.7,11.3],[123.8,11.3]],[[126.0,9.6],[126.0,9.8],[126.0,9.6]],[[124.8,11.6],[124.7,11.7],[124.8,11.6]],[[117.4,8.2],[117.3,8.3],[117.4,8.2]],[[123.7,9.2],[123.5,9.1],[123.6,9.3],[123.7,9.2]],[[153.0,-4.8],[152.8,-4.7],[152.7,-4.4],[152.7,-4.1],[152.4,-3.7],[151.1,-2.8],[150.8,-2.7],[150.8,-2.6],[152.0,-3.2],[153.0,-4.1],[153.1,-4.3],[153.0,-4.8]],[[151.9,-4.3],[152.2,-4.3],[152.4,-4.5],[152.4,-4.7],[152.3,-5.0],[152.0,-5.0],[152.1,-5.2],[152.0,-5.5],[151.5,-5.6],[151.3,-5.8],[150.6,-6.2],[149.8,-6.3],[149.5,-6.1],[149.1,-6.1],[148.5,-5.8],[148.3,-5.5],[149.0,-5.5],[149.2,-5.6],[150.0,-5.5],[150.1,-5.0],[150.1,-5.4],[150.7,-5.5],[150.9,-5.5],[151.3,-5.0],[151.6,-4.9],[151.7,-4.6],[151.5,-4.3],[151.7,-4.2],[151.9,-4.3]],[[141.0,-9.1],[141.0,-7.1],[140.9,-6.8],[141.0,-2.6],[141.2,-2.6],[142.6,-3.2],[143.4,-3.4],[144.0,-3.8],[144.5,-3.8],[145.0,-4.3],[145.3,-4.4],[145.8,-4.8],[145.8,-5.5],[147.6,-6.1],[147.8,-6.5],[147.7,-6.7],[146.9,-6.8],[147.3,-7.5],[147.7,-7.9],[148.1,-8.1],[148.2,-8.5],[148.4,-8.7],[148.6,-9.1],[149.1,-9.0],[149.3,-9.2],[149.2,-9.4],[149.4,-9.6],[150.0,-9.7],[149.8,-9.8],[149.9,-10.0],[150.7,-10.3],[150.4,-10.3],[150.6,-10.5],[150.4,-10.7],[150.1,-10.6],[149.8,-10.3],[148.7,-10.2],[148.4,-10.2],[147.7,-10.0],[147.3,-9.6],[147.0,-9.4],[146.9,-9.2],[146.7,-9.0],[146.0,-8.1],[144.9,-7.8],[144.8,-7.6],[144.5,-7.6],[144.2,-7.8],[143.9,-7.7],[143.7,-7.5],[143.9,-7.9],[143.8,-8.0],[143.6,-8.0],[143.6,-8.2],[142.9,-8.3],[142.2,-8.2],[142.4,-8.3],[142.8,-8.3],[143.3,-8.7],[143.4,-8.9],[142.7,-9.3],[142.4,-9.2],[141.0,-9.1]],[[148.0,-5.8],[147.8,-5.6],[147.8,-5.5],[148.1,-5.7],[148.0,-5.8]],[[146.0,-4.7],[145.9,-4.6],[146.1,-4.6],[146.0,-4.7]],[[152.7,-3.1],[152.6,-3.1],[152.7,-3.1]],[[152.1,-3.0],[151.9,-2.9],[152.1,-3.0]],[[149.8,-1.6],[149.6,-1.5],[149.7,-1.4],[149.8,-1.6]],[[151.1,-10.0],[151.3,-9.9],[151.2,-10.2],[150.8,-9.8],[151.1,-10.0]],[[150.3,-9.5],[150.1,-9.4],[150.3,-9.3],[150.3,-9.5]],[[151.1,-8.7],[151.1,-8.4],[151.1,-8.7]],[[154.3,-11.4],[154.1,-11.4],[154.3,-11.4]],[[143.6,-8.5],[143.3,-8.4],[143.6,-8.4],[143.6,-8.5]],[[147.2,-5.4],[147.0,-5.3],[147.2,-5.2],[147.2,-5.4]],[[147.1,-2.0],[147.4,-2.0],[147.3,-2.1],[147.1,-2.2],[146.8,-2.1],[146.6,-2.2],[146.6,-2.0],[147.1,-2.0]],[[150.4,-2.7],[150.2,-2.7],[150.0,-2.5],[150.2,-2.4],[150.4,-2.5],[150.4,-2.7]],[[150.5,-9.3],[150.8,-9.4],[150.9,-9.6],[150.8,-9.7],[150.6,-9.6],[150.4,-9.4],[150.5,-9.3]],[[152.6,-9.0],[153.0,-9.1],[152.9,-9.2],[152.7,-9.1],[152.6,-9.0]],[[153.5,-11.5],[153.8,-11.6],[153.3,-11.5],[153.2,-11.3],[153.5,-11.5]],[[143.6,-8.6],[143.3,-8.5],[143.6,-8.6]],[[147.9,-2.3],[147.8,-2.3],[147.9,-2.3]],[[152.0,-2.8],[152.0,-2.8],[152.0,-2.8]],[[150.9,-10.6],[150.8,-10.6],[150.9,-10.6]],[[156.0,-6.7],[155.6,-6.9],[155.3,-6.7],[154.7,-5.8],[154.7,-5.4],[155.0,-5.5],[155.5,-6.2],[155.9,-6.5],[156.0,-6.7]],[[154.7,-5.4],[154.6,-5.0],[154.7,-5.2],[154.7,-5.4]],[[134.6,7.4],[134.6,7.6],[134.7,7.7],[134.6,7.4]],[[76.8,35.7],[77.0,35.2],[77.0,35.0],[76.6,34.7],[75.6,34.5],[74.3,34.8],[74.1,34.7],[73.8,34.5],[73.8,34.3],[74.0,34.2],[73.9,34.0],[74.2,34.0],[74.0,33.7],[74.1,33.5],[74.0,33.1],[74.3,33.0],[74.3,32.8],[74.6,32.8],[74.7,32.5],[75.2,32.4],[75.3,32.2],[74.7,31.9],[74.5,31.8],[74.6,31.5],[74.5,31.2],[74.6,31.0],[74.4,30.9],[74.0,30.5],[73.9,30.4],[73.9,30.2],[73.4,29.9],[73.0,29.1],[72.3,28.7],[71.9,28.0],[70.8,27.7],[70.5,28.0],[70.2,27.9],[69.6,27.2],[69.5,26.8],[69.7,26.6],[70.1,26.6],[70.2,26.4],[70.1,26.1],[70.3,25.7],[70.7,25.6],[70.7,25.3],[71.0,24.8],[71.0,24.6],[71.0,24.4],[70.7,24.2],[70.3,24.4],[69.8,24.2],[69.6,24.3],[68.7,24.3],[68.6,24.0],[68.3,23.9],[68.2,23.8],[67.8,23.8],[67.3,24.2],[67.2,24.8],[66.7,24.9],[66.7,25.2],[66.5,25.5],[66.3,25.6],[66.1,25.5],[66.4,25.5],[65.1,25.3],[64.7,25.2],[64.2,25.3],[63.6,25.4],[63.3,25.2],[62.7,25.3],[62.4,25.1],[62.2,25.2],[61.9,25.1],[61.6,25.2],[61.8,26.2],[62.4,26.6],[63.1,26.6],[63.2,27.1],[63.2,27.2],[62.8,27.2],[62.8,28.2],[61.8,28.7],[60.8,29.9],[62.4,29.4],[63.6,29.5],[64.0,29.4],[64.5,29.6],[65.1,29.6],[66.2,29.9],[66.3,30.6],[66.4,30.9],[66.8,31.3],[67.5,31.2],[67.7,31.3],[67.6,31.4],[68.2,31.8],[69.0,31.7],[69.2,31.8],[69.3,32.5],[69.5,33.0],[69.9,33.1],[70.3,33.3],[70.1,33.6],[69.9,33.9],[71.0,34.0],[71.1,34.3],[71.0,34.5],[71.6,35.2],[71.6,35.5],[71.4,35.8],[71.2,36.0],[71.3,36.2],[71.5,36.4],[72.3,36.7],[72.6,36.8],[73.4,36.9],[74.0,36.8],[74.7,37.0],[74.9,37.0],[75.2,37.0],[75.8,36.6],[76.0,36.5],[76.0,36.0],[76.2,35.8],[76.5,35.9],[76.8,35.7]],[[58.7,20.2],[58.8,20.5],[59.0,20.5],[58.7,20.2]],[[53.1,16.6],[52.0,18.9],[52.3,19.1],[55.0,20.0],[55.6,21.9],[55.2,22.7],[55.2,22.9],[55.5,23.7],[55.5,23.9],[56.0,24.1],[55.8,24.2],[55.8,24.9],[56.0,25.0],[56.0,24.9],[56.1,24.8],[56.4,25.0],[56.6,24.5],[57.2,23.9],[58.8,23.5],[59.3,22.8],[59.5,22.6],[59.8,22.5],[59.8,22.2],[59.4,21.5],[59.1,21.3],[58.5,20.4],[58.2,20.4],[58.2,20.6],[58.0,20.3],[57.7,19.8],[57.8,19.1],[57.7,19.0],[57.2,18.9],[56.8,18.8],[56.5,18.2],[56.3,17.9],[55.6,17.9],[55.3,17.6],[55.3,17.4],[55.1,17.0],[54.4,17.0],[53.1,16.6]],[[56.3,25.6],[56.1,25.7],[56.2,25.9],[56.1,26.1],[56.4,26.4],[56.4,26.1],[56.3,25.6]],[[56.3,25.2],[56.3,25.3],[56.3,25.2]],[[128.4,38.6],[128.0,38.3],[127.2,38.3],[126.9,38.2],[126.7,37.8],[126.4,37.9],[126.2,37.8],[125.7,38.0],[125.5,37.7],[125.0,37.9],[125.2,38.1],[124.7,38.1],[125.1,38.6],[125.4,38.7],[125.4,38.8],[125.2,38.8],[125.4,39.3],[125.4,39.5],[124.8,39.8],[124.6,39.6],[124.4,39.9],[124.4,40.1],[125.1,40.5],[125.7,40.8],[126.0,40.9],[126.5,41.4],[126.7,41.7],[126.9,41.8],[127.3,41.5],[128.1,41.4],[128.3,41.6],[128.0,41.9],[128.3,42.0],[128.9,42.0],[129.4,42.4],[129.6,42.4],[129.7,42.5],[129.9,43.0],[130.2,42.9],[130.3,42.7],[130.6,42.4],[130.6,42.3],[130.3,42.2],[130.1,42.0],[129.7,41.6],[129.8,41.3],[129.7,40.9],[128.6,40.2],[128.1,40.0],[127.5,39.7],[127.5,39.5],[127.4,39.4],[127.5,39.2],[127.8,39.1],[128.4,38.6]],[[88.1,27.9],[88.0,27.1],[88.2,26.8],[88.0,26.4],[87.2,26.4],[87.0,26.6],[86.7,26.4],[86.4,26.6],[85.9,26.6],[85.6,26.8],[85.3,26.7],[84.7,27.1],[84.6,27.3],[84.2,27.4],[83.8,27.4],[83.5,27.5],[83.2,27.4],[82.9,27.5],[82.1,27.9],[81.6,28.0],[81.2,28.3],[80.1,28.8],[80.3,29.6],[80.5,29.9],[80.8,30.1],[81.0,30.2],[81.2,30.0],[81.4,30.3],[81.8,30.4],[82.1,30.2],[82.2,30.1],[83.2,29.6],[83.7,29.2],[83.9,29.3],[84.1,29.2],[84.2,28.9],[84.7,28.6],[84.9,28.6],[85.1,28.6],[85.1,28.4],[85.8,28.2],[85.9,28.0],[86.1,28.0],[86.2,28.1],[86.4,27.9],[86.5,28.1],[87.3,27.8],[88.1,27.9]],[[87.8,49.2],[88.0,49.2],[88.1,49.4],[88.4,49.5],[88.8,49.5],[89.4,49.6],[89.7,49.7],[89.7,50.0],[90.7,50.2],[91.7,50.7],[92.2,50.7],[92.3,50.9],[92.7,50.7],[92.9,50.8],[93.0,50.6],[94.3,50.5],[94.3,50.2],[94.7,50.0],[95.5,49.9],[95.8,50.0],[97.0,49.9],[97.1,49.8],[97.4,49.8],[97.6,49.9],[98.0,50.0],[98.3,50.4],[97.8,51.0],[98.0,51.4],[98.3,51.7],[98.6,51.8],[99.0,52.1],[100.0,51.7],[100.5,51.7],[102.1,51.4],[102.3,50.5],[103.3,50.2],[104.2,50.2],[104.5,50.3],[105.4,50.5],[106.7,50.3],[107.1,50.0],[107.9,50.0],[107.9,49.7],[108.1,49.6],[108.7,49.3],[110.6,49.1],[111.7,49.4],[112.8,49.5],[113.1,49.6],[113.6,50.0],[114.2,50.3],[114.9,50.2],[115.4,49.9],[115.7,49.9],[116.1,50.0],[116.5,49.9],[116.6,49.7],[115.8,48.5],[115.6,48.0],[115.8,47.7],[116.7,47.9],[116.9,47.9],[117.4,47.7],[117.7,47.9],[118.0,48.0],[118.6,47.9],[118.8,47.8],[119.0,47.7],[119.8,47.1],[119.9,46.7],[119.7,46.6],[119.3,46.6],[118.8,46.8],[118.1,46.7],[117.8,46.5],[117.4,46.6],[117.4,46.4],[116.7,46.3],[116.3,46.0],[116.2,45.8],[115.8,45.5],[115.2,45.4],[114.6,45.4],[114.1,45.0],[113.7,44.8],[112.7,44.9],[112.5,45.0],[112.1,45.1],[111.8,45.0],[111.4,44.4],[111.5,44.2],[111.8,43.9],[111.9,43.8],[110.9,43.3],[110.4,42.8],[109.4,42.5],[108.1,42.4],[106.9,42.3],[105.9,42.0],[105.0,41.6],[104.5,41.7],[104.3,41.9],[103.7,41.8],[103.2,41.9],[102.2,42.2],[101.7,42.5],[100.1,42.7],[99.0,42.6],[97.2,42.8],[96.4,42.7],[96.3,42.9],[95.9,43.3],[95.6,43.9],[95.4,44.0],[95.4,44.3],[94.9,44.3],[94.2,44.6],[93.9,44.7],[93.7,44.9],[93.3,45.0],[91.6,45.1],[90.9,45.2],[90.7,45.6],[91.0,46.0],[91.0,46.6],[90.9,46.9],[90.5,47.2],[90.3,47.6],[90.0,47.9],[89.8,47.8],[89.6,48.0],[89.2,48.0],[89.0,48.0],[88.7,48.2],[88.5,48.4],[88.0,48.6],[88.1,48.7],[87.8,48.8],[87.8,49.2]],[[57.6,-20.5],[57.4,-20.5],[57.4,-20.3],[57.7,-20.0],[57.8,-20.2],[57.6,-20.5]],[[73.5,4.2],[73.5,4.2],[73.5,4.2]],[[100.1,6.4],[100.2,6.7],[100.6,6.5],[100.8,6.5],[100.9,6.2],[101.0,6.2],[101.0,5.7],[101.2,5.7],[101.4,5.8],[101.6,5.9],[101.7,5.8],[101.9,5.9],[102.1,6.2],[102.3,6.2],[102.5,5.9],[103.2,5.3],[103.4,4.8],[103.5,4.4],[103.4,3.7],[103.4,2.9],[103.8,2.6],[104.2,1.7],[104.3,1.4],[104.1,1.4],[104.0,1.6],[103.9,1.4],[103.5,1.3],[103.4,1.5],[102.2,2.2],[101.4,2.8],[101.3,3.2],[100.8,3.9],[100.8,4.0],[100.6,4.4],[100.3,5.6],[100.3,6.0],[100.1,6.4]],[[117.6,4.2],[117.3,4.3],[116.1,4.4],[115.9,4.3],[115.7,4.2],[115.5,3.2],[115.4,3.0],[115.2,3.0],[115.1,2.8],[115.2,2.5],[114.8,2.3],[114.8,1.9],[114.5,1.5],[114,1.5],[113.8,1.3],[113.5,1.3],[113.0,1.5],[112.5,1.6],[112.2,1.5],[112.1,1.2],[111.7,1.0],[111.1,1.1],[110.6,0.9],[110.4,0.9],[109.7,1.5],[109.6,1.8],[109.6,2.0],[109.9,1.8],[110.3,1.7],[111.2,1.4],[111.0,1.6],[111.2,1.7],[111.2,2.4],[111.4,2.4],[111.4,2.6],[111.6,2.8],[113.0,3.2],[114.0,4.3],[114.0,4.5],[114.2,4.5],[114.6,4.0],[114.8,4.2],[114.8,4.3],[114.8,4.8],[115.0,4.9],[115.0,4.6],[115.2,4.4],[115.3,4.4],[115.2,4.8],[115.5,5.1],[115.4,5.3],[115.6,5.6],[115.7,5.5],[115.9,5.7],[116.8,7.0],[116.8,6.8],[116.8,6.6],[117.2,6.9],[117.3,6.7],[117.6,6.5],[117.7,6.3],[117.6,6.0],[117.8,5.9],[118.1,6.0],[117.9,5.8],[118.3,5.8],[119.0,5.4],[119.2,5.4],[119.3,5.2],[118.9,5.0],[118.3,5.0],[118.3,4.7],[118.6,4.5],[118.1,4.3],[117.7,4.3],[117.6,4.2]],[[104.2,2.7],[104.2,2.9],[104.2,2.7]],[[100.3,5.3],[100.2,5.5],[100.3,5.3]],[[99.8,6.5],[99.9,6.3],[99.7,6.3],[99.8,6.5]],[[117.1,7.2],[117.2,7.3],[117.3,7.2],[117.1,7.2]],[[111.4,2.4],[111.3,2.7],[111.4,2.4]],[[117.9,4.2],[117.7,4.2],[117.8,4.2],[117.9,4.2]],[[49.5,-12.4],[49.9,-13.1],[50.2,-14.0],[50.2,-14.5],[50.5,-15.4],[50.3,-15.9],[50.1,-15.9],[49.9,-15.6],[49.7,-15.4],[49.7,-15.7],[49.8,-16.5],[49.5,-17.2],[49.5,-17.7],[49.4,-18.3],[48.2,-21.8],[47.9,-22.4],[47.6,-23.9],[47.3,-24.6],[47.0,-25.0],[46.7,-25.1],[46.4,-25.2],[45.6,-25.5],[45.2,-25.6],[44.8,-25.3],[44.5,-25.3],[44.0,-25.0],[43.7,-24.3],[43.6,-23.3],[43.4,-22.8],[43.3,-22.4],[43.3,-22.1],[43.5,-21.4],[43.8,-21.2],[44.4,-20.1],[44.4,-19.7],[44.5,-19.4],[44.2,-19.1],[44.2,-18.7],[44.1,-18.5],[44.0,-17.4],[44.4,-16.7],[44.5,-16.2],[44.9,-16.2],[45.2,-16.0],[45.3,-16.0],[45.5,-16.0],[45.7,-15.8],[46.0,-15.8],[46.3,-15.9],[46.4,-15.6],[46.7,-15.4],[46.9,-15.2],[47.0,-15.4],[47.3,-14.8],[47.5,-14.7],[47.4,-14.9],[47.7,-14.7],[48.0,-14.7],[47.8,-14.4],[48.0,-14.1],[47.9,-13.7],[48.2,-13.7],[48.6,-13.4],[48.9,-12.9],[48.9,-12.6],[48.9,-12.5],[49.2,-12.1],[49.5,-12.4]],[[102.1,22.4],[102.6,21.8],[103.0,21.6],[102.9,21.2],[103.1,20.9],[103.7,20.7],[104.0,20.9],[104.5,20.7],[104.4,20.4],[104.8,20.2],[104.9,20.0],[104.6,19.6],[104.0,19.7],[104.0,19.4],[103.9,19.3],[104.7,18.8],[105.1,18.7],[105.1,18.5],[105.3,18.2],[105.5,18.1],[105.8,17.6],[106.3,17.2],[106.7,16.5],[106.8,16.5],[107.0,16.3],[107.4,16.0],[107.2,15.8],[107.3,15.6],[107.6,15.4],[107.6,15.2],[107.5,15.0],[107.4,14.6],[106.8,14.3],[106.5,14.6],[106.0,14.4],[106.1,14.1],[105.9,13.9],[105.7,14.1],[105.4,14.1],[105.2,14.3],[105.5,14.6],[105.5,14.9],[105.5,15.3],[105.6,15.5],[105.6,15.7],[105.4,15.8],[105.3,16.0],[105.0,16.2],[104.8,16.5],[104.7,16.9],[104.8,17.3],[104.0,18.3],[103.4,18.4],[103.0,18.0],[102.6,17.9],[102.2,18.2],[101.8,18.0],[101.1,17.5],[100.9,17.6],[101.1,18.0],[101.1,18.3],[101.0,18.4],[101.3,19.0],[101.2,19.5],[101.0,19.6],[100.7,19.5],[100.5,19.6],[100.4,19.8],[100.5,20.2],[100.4,20.3],[100.2,20.3],[100.2,20.6],[100.3,20.8],[100.6,20.8],[100.5,21.0],[100.7,21.2],[101.1,21.6],[101.2,21.2],[101.5,21.2],[101.7,21.1],[101.8,21.2],[101.7,21.8],[101.5,22.2],[101.8,22.5],[102.1,22.4]],[[71.0,40.2],[71.3,40.3],[71.7,40.2],[71.9,40.2],[72.1,40.4],[72.4,40.5],[72.4,40.6],[72.6,40.5],[73.1,40.8],[72.7,40.9],[72.4,41.0],[72.2,41.0],[72.2,41.2],[72.0,41.2],[71.7,41.5],[71.6,41.4],[71.4,41.3],[71.4,41.1],[70.9,41.2],[70.7,41.5],[70.2,41.5],[70.8,42.0],[71.2,42.2],[70.9,42.3],[71.3,42.7],[71.8,42.8],[73.2,42.5],[73.4,42.4],[73.6,43.0],[74.2,43.2],[75.0,42.9],[75.6,42.8],[75.8,42.9],[77.0,43.0],[79.1,42.8],[79.5,42.5],[79.8,42.4],[80.2,42.1],[78.4,41.4],[78.3,41.3],[78.0,41.0],[77.0,41.0],[76.7,40.8],[76.4,40.4],[75.7,40.3],[75.6,40.6],[75.2,40.5],[74.8,40.5],[74.8,40.3],[74.1,40.1],[73.9,39.9],[73.9,39.5],[73.6,39.5],[73.1,39.4],[72.6,39.4],[72.3,39.3],[71.8,39.3],[71.7,39.4],[71.5,39.5],[71.4,39.6],[71.0,39.4],[70.7,39.4],[70.6,39.6],[69.5,39.5],[69.3,39.7],[69.3,39.9],[69.5,39.9],[69.5,40.1],[70.0,40.2],[70.5,40.0],[71.0,40.2]],[[172.8,3.0],[172.9,3.0],[172.8,3.0]],[[173.0,1.9],[172.9,1.9],[173.0,1.9]],[[173.0,1.7],[173.1,1.7],[173.0,1.7]],[[173.0,1.0],[173.0,0.8],[173.0,1.0]],[[174.5,-0.8],[174.4,-0.6],[174.5,-0.8]],[[174.8,-1.2],[174.8,-1.2],[174.8,-1.2]],[[173.0,1.3],[173.2,1.4],[173.0,1.3]],[[50.2,44.9],[50.0,45.0],[50.2,44.9]],[[50.3,45.0],[50.3,45.0],[50.3,45.0]],[[52.7,45.4],[52.6,45.5],[52.7,45.4]],[[71.0,42.2],[70.6,42.0],[70.3,42.0],[70.1,41.8],[69.1,41.4],[68.7,41.0],[68.5,40.6],[68.2,40.7],[68.1,40.9],[68.1,41.1],[67.9,41.2],[66.8,41.1],[66.7,41.3],[66.5,41.9],[66.0,42.1],[66.1,42.8],[66.0,43.0],[65.7,43.0],[65.6,43.2],[65.1,43.6],[64.8,43.7],[64.5,43.6],[63.0,43.6],[62.0,43.5],[60.9,44.5],[58.7,45.5],[58.3,45.5],[56.1,45.0],[56.0,44.8],[55.9,41.3],[55.4,41.3],[54.7,42.1],[54.0,42.3],[53.2,42.2],[52.5,41.9],[52.6,42.8],[52.2,42.9],[52.0,42.9],[51.6,43.2],[51.4,43.2],[51.2,43.6],[51.1,43.8],[50.8,44.2],[50.2,44.4],[50.3,44.6],[50.6,44.6],[51.0,44.5],[51.5,44.6],[51.1,44.8],[51.3,45.2],[51.5,45.3],[52.4,45.4],[53.1,45.3],[52.8,45.5],[52.9,45.8],[53.1,46.2],[53.1,46.5],[53.2,46.7],[53.0,46.9],[52.4,47.0],[52.2,46.8],[51.3,47.1],[50.5,46.9],[49.9,46.6],[49.4,46.5],[49.2,46.4],[48.6,46.6],[48.5,46.7],[48.6,46.8],[48.9,46.7],[48.8,47.0],[48.3,47.6],[48.1,47.8],[47.3,47.7],[47.1,48.0],[47.1,48.2],[46.7,48.4],[46.7,48.8],[47.0,49.0],[47.0,49.2],[46.8,49.4],[46.9,49.7],[47.4,50.3],[47.6,50.4],[48.4,49.8],[48.8,49.9],[48.8,50.1],[48.6,50.6],[48.9,50.6],[49.3,50.9],[49.5,51.1],[50.3,51.3],[50.9,51.7],[51.2,51.6],[51.3,51.5],[51.6,51.5],[52.0,51.7],[52.3,51.7],[52.5,51.5],[53.2,51.5],[54.0,51.1],[54.3,50.9],[54.6,50.5],[54.6,50.8],[54.5,51.0],[54.7,51.0],[55.7,50.6],[55.9,50.6],[56.5,51.0],[57.2,51.0],[57.4,50.9],[57.8,51.1],[58.5,51.0],[58.8,50.7],[59.5,50.6],[59.5,50.5],[59.8,50.6],[60.0,50.8],[60.4,50.7],[60.9,50.7],[61.4,50.9],[61.5,51.1],[61.4,51.4],[60.6,51.6],[60.1,51.9],[60.5,52.1],[60.8,52.2],[61.0,52.4],[60.8,52.7],[60.9,52.9],[61.2,53.0],[62.1,53.0],[61.8,53.2],[61.2,53.3],[61.3,53.5],[61.5,53.5],[61.0,53.6],[61.1,53.8],[61.1,54.0],[62.5,54.0],[64.5,54.4],[65.1,54.3],[65.2,54.5],[65.4,54.6],[68.2,55.0],[68.2,55.2],[68.5,55.2],[68.8,55.4],[69.7,55.3],[70.0,55.2],[70.3,55.2],[70.5,55.3],[70.8,55.3],[71.2,54.6],[71.2,54.4],[71.3,54.2],[72.1,54.3],[72.3,54.2],[72.4,54.0],[72.6,54.0],[72.6,54.1],[72.9,54.1],[73.2,54.0],[73.7,54.1],[73.5,53.9],[73.3,53.7],[73.4,53.5],[74.1,53.6],[74.4,53.5],[74.7,53.8],[76.8,54.4],[76.7,54.2],[76.4,54.1],[76.6,53.9],[77.8,53.3],[79.0,52.0],[80.0,50.8],[80.3,50.9],[80.5,51.2],[80.7,51.3],[81.1,51.2],[81.1,51.0],[81.4,51.0],[81.4,50.8],[82.5,50.7],[82.7,50.9],[83.3,51.0],[83.6,50.9],[83.9,50.8],[84.1,50.6],[84.3,50.3],[85.0,50.0],[85.2,49.6],[86.1,49.5],[86.7,49.8],[86.6,49.6],[87.3,49.1],[86.8,49.0],[86.7,48.6],[86.5,48.5],[85.8,48.4],[85.5,47.9],[85.7,47.3],[85.5,47.1],[84.8,46.8],[84.7,47.0],[84.0,47.0],[83.1,47.2],[82.3,45.6],[82.6,45.4],[82.6,45.2],[81.9,45.2],[81.7,45.4],[80.0,44.9],[80.0,44.8],[80.3,44.8],[80.5,44.7],[80.4,44.6],[80.4,44.1],[80.8,43.2],[80.4,43.0],[80.5,42.9],[80.2,42.8],[80.2,42.6],[80.3,42.3],[79.8,42.4],[79.5,42.5],[79.1,42.8],[77.0,43.0],[75.8,42.9],[75.6,42.8],[75.0,42.9],[74.2,43.2],[73.6,43.0],[73.5,42.7],[73.5,42.4],[72.3,42.8],[71.8,42.8],[71.3,42.7],[70.9,42.3],[71.0,42.2]],[[133.4,36.2],[133.2,36.2],[133.4,36.2],[133.4,36.2]],[[138.3,37.8],[138.2,38.1],[138.5,38.3],[138.3,37.8]],[[134.9,34.3],[134.7,34.2],[134.8,34.5],[135.0,34.5],[134.9,34.3]],[[130.6,30.3],[130.4,30.4],[130.6,30.4],[130.6,30.3]],[[131.0,30.4],[130.9,30.6],[131.0,30.8],[131.0,30.4]],[[130.1,32.2],[130.0,32.5],[130.2,32.3],[130.1,32.2]],[[129.3,34.1],[129.2,34.3],[129.3,34.1]],[[129.4,34.4],[129.3,34.5],[129.5,34.7],[129.4,34.4]],[[128.7,32.8],[128.8,32.8],[128.8,32.6],[128.7,32.7],[128.7,32.8]],[[130.4,32.4],[130.2,32.5],[130.5,32.5],[130.4,32.4]],[[141.1,45.3],[141.0,45.5],[141.1,45.3]],[[141.3,45.1],[141.1,45.2],[141.3,45.2],[141.3,45.1]],[[139.5,42.1],[139.5,42.2],[139.5,42.1]],[[134.3,34.5],[134.2,34.5],[134.3,34.5]],[[139.5,34.7],[139.4,34.8],[139.5,34.7]],[[129.1,32.8],[129.0,33.0],[129.2,33.0],[129.1,32.8]],[[129.5,33.2],[129.4,33.3],[129.6,33.4],[129.5,33.2]],[[129.8,33.8],[129.7,33.9],[129.8,33.8]],[[132.6,34.1],[132.5,34.2],[132.6,34.1]],[[132.3,34.0],[132.4,33.9],[132.2,33.9],[132.3,34.0]],[[129.7,31.7],[129.8,31.7],[129.7,31.7]],[[142.2,26.6],[142.2,26.7],[142.2,26.6]],[[143.8,44.1],[144.7,43.9],[145.4,44.3],[145.1,43.8],[145.4,43.3],[145.7,43.4],[145.6,43.3],[144.8,43.0],[144.2,43.0],[143.8,42.8],[143.4,42.4],[143.2,42.0],[142.1,42.5],[141.4,42.5],[141.0,42.3],[140.7,42.6],[140.5,42.6],[140.3,42.4],[140.5,42.1],[140.7,42.1],[141.1,41.9],[140.9,41.7],[140.7,41.8],[140.4,41.6],[140.2,41.4],[140.0,41.5],[140.1,42.1],[139.8,42.3],[139.9,42.6],[140.5,43.0],[140.4,43.2],[140.6,43.3],[141.1,43.2],[141.4,43.3],[141.4,43.6],[141.6,43.9],[141.8,44.5],[141.7,44.9],[141.6,45.2],[141.7,45.4],[141.9,45.5],[142.2,45.3],[143.1,44.5],[143.8,44.1]],[[131.2,33.6],[131.6,33.6],[131.6,33.4],[131.9,33.2],[131.9,33.1],[132.0,32.9],[131.6,32.3],[131.3,31.4],[131.1,31.4],[130.9,31.1],[130.7,31.1],[130.8,31.3],[130.7,31.5],[130.8,31.6],[130.7,31.7],[130.5,31.5],[130.6,31.3],[130.3,31.3],[130.2,31.4],[130.3,31.5],[130.2,31.9],[130.6,32.5],[130.6,32.8],[130.4,33.1],[130.2,33.1],[130.2,32.9],[130.3,32.9],[130.3,32.7],[130.1,32.8],[129.8,32.6],[129.7,33.0],[129.8,32.9],[129.9,33.0],[129.7,33.2],[129.7,33.4],[129.9,33.4],[130.3,33.6],[130.7,33.9],[130.9,33.9],[131.2,33.6]],[[134.4,34.3],[134.6,34.2],[134.7,33.8],[134.4,33.6],[134.2,33.4],[133.7,33.5],[133.3,33.4],[132.9,32.8],[132.6,32.8],[132.5,32.9],[132.5,33.3],[132.4,33.4],[132.1,33.3],[132.5,33.6],[132.8,34.0],[133.3,34.0],[133.6,34.0],[133.6,34.2],[134.1,34.4],[134.4,34.3]],[[141.2,41.4],[141.4,41.2],[141.5,40.6],[141.8,40.3],[141.9,40.0],[142.0,39.4],[141.9,39.1],[141.6,38.9],[141.5,38.4],[141.1,38.3],[140.9,38.0],[141.0,37.1],[140.6,36.5],[140.6,36.3],[140.6,36.1],[140.8,35.8],[140.4,35.4],[140.3,35.2],[139.8,34.9],[139.8,35.2],[140.1,35.6],[139.9,35.7],[139.8,35.5],[139.7,35.1],[139.5,35.3],[139.2,35.2],[139.0,34.7],[138.8,34.6],[138.8,35.1],[138.5,35.0],[138.2,34.6],[137.5,34.7],[137.1,34.6],[137.3,34.7],[136.9,34.7],[136.8,35.0],[136.6,34.8],[136.8,34.5],[136.8,34.3],[136.3,34.2],[136.1,33.8],[135.7,33.5],[135.4,33.6],[135.2,33.9],[135.1,34.2],[135.4,34.5],[134.7,34.8],[134.2,34.7],[134.0,34.5],[133.2,34.3],[132.8,34.3],[132.3,34.3],[132.1,33.9],[131.8,34.0],[130.9,34.0],[130.9,34.3],[131.1,34.4],[131.3,34.4],[132.7,35.4],[133.2,35.6],[133.4,35.5],[133.9,35.5],[135.2,35.7],[135.3,35.5],[135.6,35.5],[135.9,35.6],[136.1,35.8],[136.0,36.0],[136.2,36.2],[136.7,36.7],[136.7,37.2],[137.0,37.4],[137.3,37.5],[137.2,37.3],[136.9,37.2],[137.1,36.8],[137.3,36.8],[137.5,37.0],[138.2,37.2],[138.6,37.4],[138.8,37.7],[139.4,38.1],[139.5,38.4],[139.8,38.9],[140.0,39.4],[140.1,39.8],[139.8,40.0],[139.9,40.0],[140.0,40.3],[139.9,40.5],[140.0,40.7],[140.2,40.8],[140.3,41.0],[140.3,41.2],[140.6,41.2],[140.7,40.9],[141.1,40.9],[141.3,41.1],[141.2,41.2],[140.8,41.1],[140.9,41.4],[141.1,41.5],[141.2,41.4]],[[124.3,24.5],[124.2,24.3],[124.2,24.4],[124.3,24.5]],[[123.9,24.3],[123.7,24.3],[123.8,24.4],[123.9,24.3],[123.9,24.3]],[[125.4,24.7],[125.3,24.9],[125.4,24.7]],[[128.3,26.6],[127.9,26.4],[127.7,26.1],[127.9,26.6],[128.2,26.8],[128.3,26.6]],[[129.0,27.7],[128.9,27.9],[129.0,27.7]],[[129.4,28.2],[129.2,28.2],[129.7,28.5],[129.4,28.2]],[[129.3,28.1],[129.3,28.2],[129.3,28.1]],[[139.8,33.1],[139.8,33.1],[139.8,33.1]],[[56.2,26.9],[56.0,26.7],[55.4,26.6],[55.3,26.7],[56.2,27.0],[56.2,26.9]],[[53.9,37.3],[54.3,37.4],[54.8,37.5],[54.9,37.8],[55.6,38.1],[56.3,38.1],[56.4,38.2],[56.8,38.2],[57.3,38.1],[57.4,38.0],[58.0,37.8],[58.3,37.7],[58.9,37.6],[59.3,37.5],[59.4,37.3],[60.0,37.0],[60.3,36.6],[61.1,36.6],[61.2,35.5],[61.1,35.3],[61.1,34.9],[60.8,34.5],[60.8,34.4],[60.6,34.2],[60.6,33.6],[60.9,33.5],[60.6,33.1],[60.8,32.2],[60.8,31.7],[60.9,31.5],[61.8,31.3],[61.8,30.9],[60.8,29.9],[61.3,29.3],[61.6,28.8],[61.9,28.6],[62.7,28.2],[62.8,27.5],[62.8,27.3],[63.2,27.2],[63.3,27.1],[63.2,26.6],[62.4,26.6],[61.8,26.2],[61.6,25.3],[61.5,25.1],[60.7,25.3],[60.5,25.4],[60.0,25.4],[59.2,25.4],[57.3,25.8],[57.1,26.4],[57.0,26.8],[56.8,27.1],[56.4,27.2],[55.6,26.9],[55.4,26.8],[55.1,26.7],[54.8,26.5],[54.1,26.7],[53.7,26.7],[53.5,26.9],[53.0,27.1],[52.6,27.4],[52.5,27.6],[52.0,27.8],[51.7,27.8],[51.3,28.1],[51.1,28.7],[50.8,28.9],[50.7,29.3],[50.2,29.9],[50.1,30.2],[49.5,30.0],[49.0,30.3],[49.2,30.4],[49.0,30.5],[48.9,30.3],[48.9,30.1],[48.6,30.0],[48.4,30.1],[48.0,30.7],[48.0,31.0],[47.7,31.0],[47.7,31.4],[47.8,31.8],[47.4,32.3],[46.6,32.8],[46.1,33.0],[46.1,33.2],[46.0,33.5],[45.4,34.0],[45.5,34.2],[45.5,34.5],[45.6,34.6],[45.7,34.8],[46.1,35.2],[46.0,35.4],[46.0,35.6],[46.3,35.7],[45.7,35.8],[45.5,36.0],[45.2,36.4],[45.1,36.4],[45.0,36.7],[44.9,36.8],[44.8,37.3],[44.6,37.4],[44.6,37.6],[44.4,37.8],[44.2,37.9],[44.5,38.3],[44.3,38.4],[44.2,38.9],[44.0,39.4],[44.2,39.4],[44.5,39.7],[44.7,39.7],[45.1,39.2],[45.6,39.0],[46.2,38.9],[46.5,38.9],[47.9,39.7],[48.3,39.4],[48.1,39.3],[48.3,39.1],[48.2,39.0],[48.0,38.9],[48.6,38.4],[48.9,38.4],[48.9,38.0],[49.2,37.6],[50.2,37.4],[50.5,37.0],[50.9,36.8],[51.8,36.6],[52.2,36.6],[53.8,36.9],[53.8,36.8],[54.0,36.9],[53.9,37.3]],[[97.5,1.5],[97.9,1.0],[97.9,0.6],[97.7,0.6],[97.3,1.2],[97.2,1.4],[97.4,1.5],[97.5,1.5]],[[99.2,-1.8],[98.9,-1.7],[98.6,-1.3],[98.7,-1.0],[98.9,-0.9],[99.3,-1.6],[99.2,-1.8]],[[116.6,-8.6],[116.6,-8.8],[116.3,-8.9],[115.9,-8.8],[116.0,-8.8],[116.1,-8.4],[116.3,-8.2],[116.7,-8.3],[116.6,-8.6]],[[115.5,-8.2],[115.7,-8.4],[115.3,-8.6],[115.2,-8.8],[115.1,-8.8],[115.1,-8.6],[114.6,-8.4],[114.5,-8.2],[114.6,-8.1],[114.9,-8.2],[115.2,-8.1],[115.5,-8.2]],[[106.0,-1.7],[106.4,-2.5],[106.8,-2.6],[106.7,-2.7],[106.6,-3.1],[106.0,-2.8],[105.9,-2.5],[105.6,-2.1],[105.3,-2.1],[105.1,-2.0],[105.4,-1.8],[105.4,-1.6],[106.0,-1.5],[106.0,-1.7]],[[123.2,-4.5],[123.2,-4.8],[123.1,-4.8],[123.0,-5.2],[123.2,-5.3],[122.9,-5.5],[122.8,-5.7],[122.7,-5.7],[122.6,-5.4],[122.8,-5.2],[122.8,-4.6],[123.0,-4.4],[123.2,-4.5]],[[122.7,-5.3],[122.5,-5.4],[122.3,-5.4],[122.4,-5.1],[122.4,-4.8],[122.7,-4.6],[122.8,-4.9],[122.7,-5.3]],[[108.3,3.7],[108.1,3.7],[108.2,3.8],[108.0,3.9],[108.2,4.2],[108.4,4.0],[108.3,3.7]],[[108.2,-3.0],[108.1,-3.2],[107.9,-3.1],[107.7,-3.2],[107.6,-2.8],[107.8,-2.5],[108.2,-2.7],[108.2,-3.0]],[[135.4,-0.7],[135.9,-0.7],[136.4,-1.1],[136.1,-1.2],[135.8,-1.1],[135.8,-0.8],[135.5,-0.8],[135.4,-0.7]],[[135.5,-1.6],[136.7,-1.7],[136.7,-1.8],[136.1,-1.8],[135.5,-1.7],[135.5,-1.6]],[[130.8,-0.0],[131.3,-0.2],[131.2,-0.4],[131.0,-0.4],[130.6,-0.1],[130.9,-0.4],[130.7,-0.3],[130.6,-0.4],[130.2,-0.2],[130.4,-0.1],[130.8,-0.0]],[[128.4,2.0],[128.3,2.1],[128.3,2.5],[128.6,2.6],[128.6,2.2],[128.4,2.0]],[[128.2,-1.7],[127.6,-1.7],[127.4,-1.6],[127.6,-1.4],[127.9,-1.4],[128.2,-1.7]],[[126.1,-2.5],[125.9,-2.2],[125.9,-2.0],[126.1,-2.5]],[[126.0,-1.8],[126.3,-1.9],[125.5,-1.9],[125.4,-1.8],[126.0,-1.8]],[[125.0,-1.7],[125.3,-1.8],[125.0,-1.9],[124.6,-2.0],[124.3,-1.9],[124.4,-1.7],[125.0,-1.7]],[[131.3,-8.0],[131.1,-8.0],[131.2,-7.6],[131.5,-7.2],[131.7,-7.2],[131.6,-7.7],[131.3,-8.0]],[[126.8,-7.7],[126.3,-7.9],[126.0,-7.9],[125.8,-8.0],[126.0,-7.7],[126.2,-7.7],[126.5,-7.6],[126.8,-7.7]],[[124.6,-8.1],[124.9,-8.2],[125.1,-8.3],[124.4,-8.4],[124.4,-8.2],[124.6,-8.1]],[[131.0,-1.3],[130.8,-1.3],[130.7,-1.1],[130.9,-0.9],[131.1,-1.0],[131.0,-1.3]],[[96.5,5.2],[97.5,5.2],[98.0,4.8],[98.2,4.4],[98.3,4.1],[98.7,3.9],[98.8,3.8],[99.2,3.6],[99.9,3.0],[100.5,2.2],[100.8,2.0],[100.8,2.2],[101.0,2.3],[101.3,2.0],[101.4,1.8],[102.0,1.4],[102.4,0.8],[102.8,0.7],[103.1,0.5],[102.8,0.3],[102.9,0.3],[103.3,0.5],[103.6,0.4],[103.7,0.2],[103.4,-0.2],[103.5,-0.8],[103.9,-1.0],[104.4,-1.1],[104.5,-1.7],[104.8,-2.2],[104.7,-2.4],[104.7,-2.6],[104.9,-2.4],[105.3,-2.4],[105.6,-2.5],[106.1,-3.2],[105.9,-3.4],[105.8,-3.7],[105.9,-3.9],[105.8,-4.2],[105.9,-5.0],[105.8,-5.7],[105.7,-5.8],[105.3,-5.6],[105.1,-5.8],[104.6,-5.5],[104.7,-5.8],[104.5,-5.8],[103.8,-5.1],[102.5,-4.2],[102.2,-3.7],[101.6,-3.2],[100.9,-2.2],[100.9,-1.9],[100.3,-0.8],[99.9,-0.3],[99.7,0.1],[99.3,0.2],[99.1,0.5],[98.8,1.5],[98.6,1.9],[98.1,2.2],[97.8,2.3],[97.7,2.5],[97.6,2.8],[97.4,3.0],[97.0,3.6],[96.5,3.8],[95.4,4.9],[95.2,5.3],[95.2,5.5],[95.4,5.6],[95.6,5.6],[96.0,5.3],[96.5,5.2]],[[122.8,-8.6],[121.7,-8.9],[121.6,-8.8],[121.1,-8.9],[120.0,-8.8],[119.8,-8.8],[119.8,-8.6],[120.2,-8.3],[120.5,-8.3],[121.0,-8.4],[121.5,-8.6],[121.9,-8.5],[122.3,-8.6],[122.5,-8.6],[122.6,-8.4],[122.8,-8.3],[122.8,-8.1],[123.0,-8.2],[123.0,-8.3],[122.8,-8.6]],[[120.0,-9.4],[120.4,-9.7],[120.8,-10.0],[120.6,-10.2],[120.1,-10.2],[119.6,-9.8],[119.0,-9.7],[119.0,-9.5],[119.3,-9.4],[120.0,-9.4]],[[118.2,-8.3],[118.6,-8.3],[118.7,-8.4],[118.8,-8.3],[119.0,-8.5],[119.1,-8.6],[119.0,-8.8],[118.8,-8.7],[118.8,-8.8],[118.5,-8.9],[118.4,-8.7],[118.2,-8.8],[117.5,-9.0],[117.1,-9.1],[116.8,-9.0],[116.8,-8.6],[117.2,-8.4],[117.4,-8.4],[117.8,-8.7],[118.1,-8.7],[118.2,-8.5],[117.8,-8.3],[117.9,-8.1],[118.2,-8.2],[118.2,-8.3]],[[124.9,1.0],[124.4,0.5],[124.2,0.4],[123.3,0.3],[123.1,0.5],[121.0,0.4],[120.5,0.5],[120.2,0.3],[120.0,-0.2],[120.1,-0.6],[120.2,-0.9],[120.5,-1.0],[120.7,-1.4],[121.2,-1.3],[121.5,-0.9],[121.7,-0.9],[122.1,-0.9],[122.3,-0.8],[122.9,-0.7],[123.0,-0.6],[123.3,-0.6],[123.4,-0.8],[123.4,-1.0],[122.9,-0.9],[122.2,-1.6],[121.9,-1.7],[121.7,-1.9],[121.4,-1.8],[121.5,-2.0],[121.7,-2.2],[122.1,-2.8],[122.3,-3.0],[122.4,-3.1],[122.2,-3.6],[122.7,-4.1],[122.8,-4.1],[122.9,-4.3],[122.1,-4.5],[122.1,-4.8],[121.8,-4.8],[121.5,-4.7],[121.6,-4.1],[120.9,-3.6],[121.1,-2.9],[121.0,-2.7],[120.7,-2.7],[120.3,-2.9],[120.3,-3.1],[120.4,-3.7],[120.4,-4.1],[120.4,-4.6],[120.3,-5.0],[120.4,-5.4],[120.3,-5.5],[119.8,-5.7],[119.6,-5.6],[119.4,-5.4],[119.6,-4.4],[119.6,-4.0],[119.5,-3.7],[119.5,-3.5],[118.9,-3.5],[118.8,-3.2],[118.8,-2.7],[119.1,-2.5],[119.2,-2.1],[119.3,-1.9],[119.3,-1.4],[119.5,-0.9],[119.7,-0.7],[119.8,-0.8],[119.7,-0.1],[119.9,0.0],[119.8,0.2],[120.3,1.0],[120.4,0.8],[120.6,0.9],[120.9,1.2],[121.1,1.3],[121.4,1.2],[121.5,1.1],[122.4,1.0],[122.8,0.8],[123.0,0.9],[123.8,0.8],[124.3,1.0],[124.6,1.4],[125.1,1.7],[125.2,1.5],[124.9,1.0]],[[107.4,-6.0],[107.6,-6.2],[108.3,-6.3],[108.5,-6.5],[108.7,-6.8],[110.3,-6.9],[110.5,-6.9],[110.7,-6.6],[110.8,-6.4],[111.2,-6.7],[111.6,-6.7],[112.5,-6.9],[112.6,-7.2],[112.8,-7.3],[112.8,-7.5],[113.2,-7.7],[114.0,-7.6],[114.4,-7.8],[114.4,-8.0],[114.4,-8.3],[114.6,-8.8],[113.2,-8.3],[112.8,-8.4],[111.5,-8.3],[110.6,-8.2],[110.0,-7.9],[109.3,-7.7],[108.7,-7.7],[108.2,-7.8],[107.3,-7.5],[106.6,-7.4],[106.4,-7.3],[106.5,-7.1],[106.2,-6.9],[105.3,-6.8],[105.3,-6.7],[105.5,-6.8],[105.8,-6.5],[105.9,-6.1],[106.0,-5.9],[106.9,-6.1],[107.0,-5.9],[107.4,-6.0]],[[109.6,2.0],[109.5,1.9],[109.7,1.6],[110.5,0.9],[110.9,1.0],[111.8,1.0],[112.1,1.1],[112.2,1.4],[112.5,1.6],[112.9,1.6],[113.0,1.4],[113.6,1.2],[113.8,1.4],[114.6,1.5],[114.8,1.9],[114.8,2.2],[115.2,2.5],[115.1,2.8],[115.2,3.0],[115.4,3.0],[115.5,3.2],[115.6,3.9],[115.7,4.2],[115.9,4.3],[117.3,4.3],[117.5,4.2],[117.6,4.0],[117.7,3.8],[117.7,3.6],[117.5,3.7],[117.1,3.6],[117.3,3.4],[117.3,3.2],[117.6,3.1],[117.6,2.9],[118.0,2.4],[118.0,2.2],[117.8,2.0],[118.8,1.1],[118.9,0.9],[118.5,0.8],[118.2,0.9],[118.0,1.0],[117.5,0.3],[117.5,-0.2],[117.6,-0.8],[116.8,-1.2],[116.7,-1.0],[116.8,-1.3],[116.5,-1.6],[116.3,-1.7],[116.4,-1.9],[116.3,-2.1],[116.5,-2.2],[116.5,-2.5],[116.3,-2.5],[116.3,-3.0],[116.2,-3.0],[116.2,-3.2],[116.0,-3.4],[114.7,-4.2],[114.5,-3.4],[114.3,-3.4],[114.3,-3.2],[114.2,-3.4],[113.7,-3.5],[113.6,-3.2],[113.4,-3.2],[113.0,-2.9],[112.8,-3.3],[112.1,-3.4],[111.9,-3.5],[111.8,-3.0],[111.7,-2.9],[111.4,-2.9],[111.0,-3.1],[110.2,-2.9],[110.1,-1.9],[110.0,-1.7],[110.0,-1.4],[109.9,-1.2],[109.7,-0.9],[109.3,-0.9],[109.1,-0.3],[109.2,0.1],[108.9,0.4],[109.0,1.1],[109.1,1.2],[109.1,1.4],[109.4,1.9],[109.6,2.0]],[[127.7,0.8],[127.9,0.9],[128.2,1.3],[128.4,1.5],[128.7,1.6],[128.7,1.1],[128.3,0.9],[128.3,0.7],[128.6,0.6],[128.7,0.4],[128.9,0.3],[128.0,0.5],[127.9,0.3],[127.9,0.1],[128.1,-0.5],[128.3,-0.8],[128.1,-0.7],[127.7,-0.2],[127.7,0.3],[127.6,0.5],[127.6,0.7],[127.4,1.2],[127.6,1.8],[127.9,2.1],[128.0,2.2],[127.9,1.9],[128.0,1.7],[128.0,1.5],[127.9,1.2],[127.6,1.0],[127.7,0.8]],[[129.8,-2.9],[130.1,-3.0],[130.4,-3.0],[130.6,-3.2],[130.9,-3.6],[130.6,-3.8],[129.6,-3.3],[129.5,-3.4],[129.0,-3.3],[128.9,-3.2],[128.7,-3.4],[128.5,-3.4],[128.2,-3.2],[128.1,-3.2],[128.0,-3.4],[127.9,-3.3],[128.1,-2.9],[128.6,-2.8],[129.3,-2.9],[129.5,-2.8],[129.8,-2.9]],[[126.9,-3.1],[127.2,-3.4],[127.2,-3.6],[126.9,-3.8],[126.7,-3.8],[126.4,-3.7],[126.2,-3.6],[126.0,-3.4],[126.0,-3.1],[126.9,-3.1]],[[124.9,-8.9],[125.1,-9.0],[125.1,-9.2],[125.0,-9.2],[125.1,-9.5],[124.8,-9.8],[124.4,-10.2],[124.2,-10.2],[123.9,-10.3],[123.6,-10.3],[123.7,-10.1],[123.6,-9.8],[123.7,-9.6],[124.0,-9.4],[124.3,-9.4],[124.4,-9.2],[124.9,-8.9]],[[134.8,-5.7],[134.8,-6.2],[134.7,-6.3],[134.4,-6.3],[134.2,-6.1],[134.3,-6.0],[134.2,-5.7],[134.6,-5.4],[134.8,-5.7]],[[134.5,-6.4],[134.2,-6.9],[134.1,-6.3],[134.5,-6.4]],[[138.5,-8.3],[137.7,-8.4],[137.8,-7.9],[138.1,-7.6],[138.3,-7.4],[138.8,-7.4],[139.0,-7.6],[138.9,-7.9],[138.5,-8.3]],[[141.0,-2.6],[141.0,-6.3],[140.9,-6.6],[141.0,-7.3],[141.0,-9.1],[140.1,-8.3],[140.0,-8.1],[140.0,-8.0],[139.5,-8.2],[139.1,-8.1],[138.9,-8.2],[139.1,-7.6],[138.8,-7.3],[138.9,-7.2],[139.2,-7.2],[138.8,-7.1],[138.6,-6.9],[138.9,-6.9],[138.4,-6.3],[138.2,-5.8],[138.2,-5.7],[138.1,-5.7],[138.1,-5.5],[137.9,-5.3],[137.3,-5.0],[136.6,-4.8],[136.0,-4.5],[135.2,-4.5],[134.8,-4.2],[134.7,-4.0],[134.0,-3.8],[133.7,-3.5],[133.7,-3.2],[133.8,-3.0],[133.7,-3.1],[133.4,-3.8],[133.2,-4.1],[132.9,-4.1],[132.8,-3.8],[132.9,-3.5],[132.8,-3.3],[132.3,-3.0],[132.1,-2.9],[132.1,-2.8],[132.3,-2.7],[132.7,-2.8],[133.0,-2.5],[133.3,-2.5],[133.7,-2.6],[133.8,-2.4],[133.8,-2.3],[133.9,-2.1],[132.9,-2.3],[132.2,-2.2],[132.0,-2.0],[131.9,-1.7],[131.7,-1.5],[131.3,-1.4],[131.1,-1.5],[131.1,-1.3],[131.5,-0.8],[131.8,-0.7],[132.4,-0.4],[132.9,-0.4],[133.3,-0.6],[134.0,-0.7],[134.1,-0.9],[134.2,-1.5],[134.1,-1.7],[134.2,-2.3],[134.5,-2.7],[134.6,-2.5],[134.8,-3.1],[135.0,-3.3],[135.4,-3.4],[136.2,-2.6],[136.3,-2.3],[137.2,-2.0],[137.1,-1.8],[137.8,-1.5],[139.9,-2.4],[140.6,-2.5],[140.8,-2.6],[141.0,-2.6]],[[138.9,-8.4],[138.6,-8.4],[138.7,-8.2],[138.9,-8.4]],[[101.7,2.1],[101.7,1.9],[101.5,1.7],[101.4,2.0],[101.6,2.1],[101.7,2.1]],[[102.4,1.0],[102.3,1.1],[102.3,1.4],[102.4,1.2],[102.4,1.0]],[[102.5,1.5],[102.4,1.4],[102.1,1.5],[102.0,1.6],[102.5,1.5]],[[103.0,0.8],[102.5,0.9],[102.5,1.1],[103.0,0.9],[103.0,0.8]],[[103.2,0.9],[102.7,1.0],[103.0,1.1],[103.2,0.9]],[[103.3,0.5],[103.2,0.6],[103.3,0.5]],[[103.5,0.7],[103.4,0.8],[103.5,0.7],[103.5,0.7]],[[104.0,1.2],[104.1,1.1],[103.9,1.1],[104.0,1.2]],[[104.6,1.2],[104.7,1.1],[104.6,0.8],[104.3,1.0],[104.4,1.2],[104.6,1.2]],[[104.8,-0.2],[105.0,-0.2],[104.5,-0.2],[104.5,0.0],[104.8,-0.2]],[[104.5,-0.3],[104.5,-0.5],[104.4,-0.7],[104.3,-0.4],[104.5,-0.3]],[[103.7,-0.3],[103.5,-0.4],[103.6,-0.2],[103.7,-0.3]],[[109.7,-1.2],[109.5,-1.3],[109.5,-1.0],[109.7,-1.0],[109.7,-1.2]],[[113.8,-7.1],[113.2,-7.2],[112.8,-7.1],[112.9,-6.9],[114.0,-6.9],[113.8,-7.1]],[[135.0,-1.1],[134.8,-1.0],[135.0,-1.0],[135.0,-1.1]],[[127.2,-0.5],[127.1,-0.4],[127.3,-0.3],[127.2,-0.5]],[[127.6,-0.3],[127.6,-0.6],[127.8,-0.7],[127.8,-0.9],[127.4,-0.7],[127.3,-0.5],[127.4,-0.3],[127.6,-0.3]],[[132.9,-5.9],[132.9,-5.7],[133.1,-5.3],[133.1,-5.6],[132.9,-5.9]],[[132.8,-5.8],[132.7,-5.9],[132.6,-5.6],[132.8,-5.8]],[[128.3,-3.7],[128.0,-3.8],[128.0,-3.6],[128.3,-3.5],[128.3,-3.7]],[[126.8,4.0],[126.7,4.3],[126.8,4.5],[126.9,4.3],[126.8,4.0]],[[125.7,3.4],[125.5,3.5],[125.5,3.7],[125.7,3.4]],[[130.9,-8.3],[131.0,-8.1],[131.0,-8.2],[130.9,-8.3]],[[129.8,-8.0],[129.6,-7.9],[129.8,-7.8],[129.8,-8.0]],[[127.8,-8.1],[128.1,-8.1],[127.8,-8.2],[127.8,-8.1]],[[130.3,-1.7],[130.4,-1.9],[130.1,-2.1],[129.8,-1.9],[130.3,-1.7]],[[102.4,-5.5],[102.1,-5.3],[102.4,-5.4],[102.4,-5.5]],[[100.4,-3.2],[100.2,-2.8],[100.5,-3.0],[100.4,-3.2]],[[100.2,-2.7],[100.0,-2.8],[100.0,-2.6],[100.2,-2.7],[100.2,-2.7]],[[99.8,-2.3],[99.6,-2.3],[99.6,-2.0],[99.8,-2.3]],[[98.5,-0.5],[98.3,-0.5],[98.4,-0.2],[98.4,0.0],[98.5,-0.3],[98.5,-0.5]],[[96.5,2.4],[95.7,2.8],[95.9,2.9],[96.4,2.5],[96.5,2.4]],[[122.0,-5.4],[121.8,-5.3],[121.9,-5.1],[122.0,-5.2],[122.0,-5.4]],[[123.2,-1.2],[123.2,-1.4],[123.4,-1.2],[123.5,-1.4],[123.3,-1.4],[123.2,-1.6],[123.1,-1.3],[122.9,-1.6],[122.8,-1.3],[123.2,-1.2]],[[121.9,-0.4],[121.8,-0.5],[121.8,-0.4],[121.9,-0.4]],[[120.5,-6.3],[120.5,-6.2],[120.5,-5.9],[120.5,-6.3]],[[115.4,-7.0],[115.2,-6.9],[115.4,-6.8],[115.5,-6.9],[115.4,-7.0]],[[116.3,-3.9],[116.1,-4.0],[116.0,-3.7],[116.1,-3.3],[116.3,-3.4],[116.3,-3.9]],[[123.0,-10.9],[122.8,-10.8],[123.3,-10.5],[123.4,-10.7],[123.0,-10.9]],[[124.3,-8.3],[124.2,-8.5],[123.9,-8.4],[124.3,-8.2],[124.3,-8.3]],[[123.9,-8.3],[123.4,-8.6],[123.2,-8.5],[123.5,-8.3],[123.8,-8.2],[123.9,-8.3]],[[123.3,-8.3],[123.0,-8.3],[123.2,-8.2],[123.3,-8.3]],[[103.4,1.1],[103.4,1.1],[103.4,1.1]],[[103.8,0.8],[103.8,0.9],[103.8,0.8]],[[104.2,0.8],[104.1,0.9],[104.2,0.8]],[[104.7,0.1],[104.5,0.2],[104.7,0.1]],[[106.3,3.2],[106.3,3.2],[106.3,3.2]],[[105.8,2.9],[105.7,3.0],[105.8,3.0],[105.8,2.9]],[[108.9,2.9],[108.9,3.0],[108.9,2.9]],[[109.0,-1.6],[108.9,-1.5],[109.0,-1.6]],[[107.5,-2.9],[107.5,-2.9],[107.5,-2.9]],[[106.9,-3.0],[106.8,-3.0],[106.9,-3.0]],[[114.4,-7.1],[114.3,-7.1],[114.4,-7.1]],[[112.7,-5.8],[112.7,-5.7],[112.7,-5.8]],[[105.2,-6.6],[105.2,-6.5],[105.2,-6.6]],[[97.3,2.1],[97.1,2.2],[97.3,2.2],[97.3,2.1]],[[95.4,5.8],[95.2,5.9],[95.4,5.8]],[[123.6,-1.7],[123.5,-1.5],[123.6,-1.6],[123.6,-1.7]],[[123.2,-4.1],[123.1,-4.2],[123.0,-4.0],[123.2,-4.0],[123.2,-4.1]],[[123.2,-1.8],[123.1,-1.8],[123.2,-1.8]],[[119.5,-8.7],[119.4,-8.6],[119.5,-8.4],[119.6,-8.5],[119.5,-8.7]],[[119.1,-8.2],[119.1,-8.1],[119.1,-8.2]],[[115.6,-8.8],[115.5,-8.7],[115.6,-8.8]],[[117.7,4.2],[117.9,4.1],[117.6,4.1],[117.7,4.2]],[[117.7,3.3],[117.5,3.4],[117.7,3.3]],[[124.0,-6.0],[124.0,-5.9],[124.0,-6.0]],[[123.6,-5.3],[123.5,-5.3],[123.6,-5.3]],[[120.8,-7.1],[120.6,-7.0],[120.8,-7.1]],[[117.6,-8.4],[117.5,-8.2],[117.7,-8.2],[117.6,-8.4]],[[116.4,-3.5],[116.4,-3.4],[116.4,-3.5]],[[127.4,0.8],[127.3,0.9],[127.4,0.8]],[[134.4,-2.1],[134.4,-2.0],[134.4,-2.1]],[[133.6,-4.2],[133.3,-4.2],[133.6,-4.2]],[[130.9,-0.8],[130.4,-0.9],[130.9,-0.8]],[[130.6,-0.5],[130.5,-0.5],[130.7,-0.5],[130.6,-0.5]],[[129.6,-0.2],[129.4,-0.1],[129.6,-0.2]],[[127.5,-0.0],[127.4,0.1],[127.5,-0.0]],[[127.4,0.6],[127.4,0.7],[127.4,0.6]],[[127.3,-0.8],[127.2,-0.6],[127.3,-0.8]],[[128.7,-3.5],[128.6,-3.5],[128.7,-3.5]],[[128.6,-3.6],[128.4,-3.5],[128.6,-3.6]],[[126.7,3.9],[126.7,4.0],[126.7,3.9]],[[126.8,3.8],[126.8,3.9],[126.8,3.8]],[[125.4,2.6],[125.4,2.8],[125.4,2.6]],[[132.0,-7.2],[131.8,-7.2],[132.0,-7.2]],[[128.7,-7.2],[128.6,-7.1],[128.7,-7.2]],[[127.4,-7.6],[127.5,-7.5],[127.4,-7.6]],[[123.4,-10.3],[123.5,-10.1],[123.4,-10.3]],[[121.9,-10.6],[121.7,-10.6],[122.0,-10.4],[121.9,-10.6]],[[134.8,-6.4],[134.9,-6.3],[134.8,-6.4]],[[134.7,-6.8],[134.7,-6.6],[134.7,-6.8]],[[128.0,-2.9],[127.8,-3.0],[128.0,-2.9]],[[127.6,-3.3],[127.5,-3.2],[127.6,-3.3]],[[123.0,-8.6],[123.0,-8.4],[123.2,-8.5],[123.0,-8.6]],[[68.2,23.9],[68.4,23.9],[68.7,24.0],[68.7,24.3],[69.4,24.3],[69.7,24.2],[70.0,24.2],[70.5,24.4],[70.7,24.2],[71.0,24.4],[71.0,24.6],[71.0,24.8],[70.7,25.3],[70.7,25.6],[70.3,25.7],[70.1,26.0],[70.2,26.4],[70.1,26.6],[69.5,26.7],[69.5,27.1],[70.3,28.0],[70.6,28.0],[70.7,27.8],[70.9,27.7],[71.7,27.9],[71.9,28.1],[72.3,28.7],[73.0,29.1],[73.4,29.9],[73.9,30.2],[73.9,30.4],[74.2,30.8],[74.6,31.0],[74.5,31.2],[74.6,31.5],[74.5,31.8],[74.7,31.9],[75.3,32.2],[75.2,32.4],[74.7,32.5],[74.7,32.8],[74.3,32.8],[74.3,33.0],[74.0,33.1],[74.2,33.5],[74.0,33.6],[74.1,33.8],[74.2,34.0],[74.0,34.0],[74.0,34.2],[73.8,34.3],[73.9,34.5],[74.3,34.8],[75.7,34.5],[76.8,34.9],[77.2,35.2],[77.8,35.5],[78.0,35.5],[78.0,35.2],[78.3,34.6],[78.9,34.4],[78.9,34.2],[78.7,34.1],[78.8,33.5],[79.1,33.2],[79.2,32.6],[79.1,32.4],[78.8,32.4],[78.7,32.6],[78.4,32.5],[78.7,32.0],[78.7,31.8],[78.8,31.6],[78.8,31.3],[79.1,31.4],[79.6,30.9],[79.9,30.9],[80.2,30.6],[81.0,30.2],[80.4,29.7],[80.0,28.9],[80.5,28.6],[80.7,28.6],[81.2,28.3],[81.3,28.2],[81.8,27.9],[82.0,27.9],[82.6,27.7],[82.7,27.5],[83.3,27.4],[83.5,27.5],[83.8,27.4],[84.0,27.5],[84.5,27.4],[85.2,26.8],[85.6,26.8],[85.9,26.6],[86.4,26.6],[86.7,26.4],[87.0,26.6],[87.2,26.4],[88.0,26.4],[88.2,26.7],[88.0,27.1],[88.0,27.4],[88.2,27.8],[88.3,28.0],[88.8,28.0],[88.8,27.9],[88.8,27.5],[88.9,27.3],[88.7,27.2],[88.9,27.0],[89.2,26.8],[89.4,26.8],[89.8,26.7],[90.1,26.8],[90.3,26.9],[90.6,26.8],[91.9,26.9],[92.1,27.0],[92.0,27.1],[92.0,27.4],[91.6,27.6],[91.6,27.7],[91.9,27.7],[92.5,27.9],[93.1,28.4],[93.2,28.6],[93.9,28.8],[94.0,29.0],[94.6,29.3],[94.8,29.2],[95.3,29.1],[96.0,29.4],[96.2,29.3],[96.4,29.2],[96.2,29.1],[96.1,28.9],[96.4,29.1],[96.5,28.8],[96.3,28.5],[96.3,28.4],[96.6,28.5],[96.8,28.4],[97.1,28.4],[97.3,28.2],[97.3,28.0],[97.0,27.7],[96.9,27.5],[97.1,27.2],[96.9,27.2],[96.7,27.3],[96.3,27.3],[95.1,26.5],[95.1,26.0],[95.0,25.7],[94.6,25.3],[94.7,24.9],[94.1,23.9],[93.3,24.0],[93.4,23.7],[93.3,23.1],[93.2,23.0],[93.2,22.3],[92.9,22.0],[92.7,22.1],[92.6,22.0],[92.5,22.7],[92.2,23.7],[92.0,23.7],[91.8,23.3],[91.8,23.1],[91.5,23.0],[91.4,23.2],[91.4,23.1],[91.2,23.7],[91.2,23.9],[91.4,24.1],[91.6,24.1],[92.1,24.4],[92.2,24.9],[92.4,24.9],[92.4,25.0],[92.0,25.2],[90.2,25.2],[89.8,25.3],[89.8,25.9],[89.7,26.2],[89.6,26.1],[89.4,26.0],[89.1,26.2],[89.0,26.4],[89.0,26.3],[88.8,26.3],[88.4,26.6],[88.4,26.3],[88.2,26.1],[88.1,25.9],[88.5,25.5],[88.8,25.5],[88.9,25.2],[88.5,25.2],[88.3,24.9],[88.0,24.7],[88.2,24.5],[88.6,24.3],[88.7,24.2],[88.6,23.6],[88.7,23.4],[89.0,22.3],[89.0,21.8],[88.8,21.6],[88.7,22.0],[88.5,21.6],[88.3,21.8],[88.1,21.6],[88.2,22.0],[88.0,22.3],[88.2,22.1],[88.0,21.8],[87.7,21.6],[87.2,21.5],[87.0,21.4],[86.8,21.1],[86.9,20.8],[86.8,20.3],[86.5,20.1],[86.2,20.1],[86.3,19.9],[85.5,19.7],[85.5,19.9],[85.2,19.6],[85.4,19.7],[84.8,19.1],[84.2,18.4],[83.7,18.1],[83.0,17.5],[82.6,17.3],[82.3,17.0],[82.4,16.8],[82.3,16.6],[81.8,16.3],[81.4,16.4],[81.0,15.8],[80.8,15.9],[80.4,15.8],[80.1,15.3],[80.2,14.5],[80.1,14.2],[80.3,13.5],[80.2,13.7],[80.3,13.4],[80.2,12.7],[79.9,12.0],[79.7,11.3],[79.8,11.2],[79.8,10.3],[79.3,10.3],[79.0,9.7],[78.9,9.4],[79.4,9.2],[79.0,9.3],[78.4,9.1],[78.2,8.9],[78.1,8.5],[77.8,8.2],[77.5,8.1],[77.1,8.3],[76.6,8.8],[76.4,9.2],[76.3,9.7],[76.3,9.9],[76.4,9.5],[76.3,9.9],[76.2,10.1],[75.7,11.4],[75.0,12.6],[74.4,14.5],[74.0,14.9],[73.9,15.3],[73.8,15.7],[73.5,16.1],[72.9,18.6],[73.0,18.9],[72.8,19.2],[72.7,19.8],[72.9,20.6],[72.9,20.8],[72.6,21.5],[73.1,21.8],[72.8,21.7],[72.6,21.9],[72.5,22.0],[72.7,22.3],[72.2,22.3],[72.3,22.1],[72.1,21.9],[72.2,21.5],[72.1,21.2],[71.0,20.7],[70.7,20.7],[70.1,21.1],[69.0,22.2],[69.0,22.4],[69.2,22.3],[70.1,22.6],[70.5,23.0],[70.4,23.0],[69.8,22.9],[69.2,22.9],[68.8,23.1],[68.5,23.4],[68.5,23.6],[68.8,23.9],[68.2,23.6],[68.2,23.9]],[[93.9,6.8],[93.7,7.0],[93.7,7.2],[93.9,7.0],[93.9,6.8]],[[93.7,7.4],[93.6,7.4],[93.7,7.4]],[[93.1,8.2],[93.1,8.3],[93.1,8.2]],[[93.4,7.9],[93.3,8.0],[93.4,7.9]],[[93.5,8.1],[93.5,8.1],[93.5,8.2],[93.5,8.1]],[[92.8,9.1],[92.8,9.2],[92.8,9.1]],[[92.5,10.6],[92.3,10.8],[92.5,10.9],[92.5,10.6]],[[92.7,11.4],[92.6,11.5],[92.7,11.4]],[[92.7,11.5],[92.6,11.8],[92.7,12.3],[92.9,13.4],[93.0,13.5],[93.0,13.2],[92.9,13.0],[93.0,12.5],[92.8,12.0],[92.7,11.5]],[[92.7,12.9],[92.7,12.9],[92.7,12.9]],[[73.1,8.3],[73.1,8.3],[73.1,8.3]],[[159.9,-19.3],[160.0,-19.1],[159.9,-19.3]],[[180.0,-16.2],[179.6,-16.6],[179.8,-16.5],[179.9,-16.7],[179.5,-16.8],[179.3,-16.7],[178.7,-16.9],[178.5,-16.8],[178.6,-16.6],[178.8,-16.6],[179.6,-16.2],[180.0,-16.2]],[[178.3,-17.4],[178.6,-17.6],[178.6,-17.9],[178.5,-18.1],[178.0,-18.3],[177.4,-18.1],[177.2,-17.9],[177.4,-17.6],[177.6,-17.5],[178.2,-17.3],[178.3,-17.4]],[[180,-17.0],[180,-16.8],[180,-17.0]],[[178.5,-19.0],[178.2,-19.1],[178.0,-19.1],[178.3,-18.9],[178.5,-19.0]],[[177.2,-17.1],[177.3,-17.1],[177.2,-17.1]],[[179.4,-17.4],[179.4,-17.3],[179.4,-17.4]],[[179.3,-18.1],[179.3,-18.0],[179.3,-18.1]],[[178.8,-17.7],[178.8,-17.6],[178.8,-17.7]],[[177.1,-12.5],[177.0,-12.5],[177.1,-12.5]],[[118.2,24.5],[118.1,24.5],[118.2,24.5]],[[121.9,31.5],[121.5,31.6],[121.2,31.8],[121.5,31.8],[121.9,31.5]],[[122.3,30.0],[122.0,30.0],[122.1,30.1],[122.3,30.0],[122.3,30.0]],[[122.2,29.7],[122.1,29.8],[122.2,29.7]],[[119.8,25.5],[119.7,25.6],[119.8,25.6],[119.8,25.5]],[[110.4,21.1],[110.5,21.0],[110.3,21.0],[110.4,21.1]],[[121.2,28.1],[121.2,28.2],[121.2,28.1]],[[113.6,22.8],[113.4,22.9],[113.6,22.8]],[[112.8,21.6],[112.8,21.7],[112.8,21.6]],[[112.6,21.6],[112.7,21.7],[112.6,21.6]],[[108.0,21.5],[107.8,21.7],[107.5,21.6],[106.7,22.0],[106.5,22.4],[106.8,22.8],[106.5,22.9],[106.3,22.9],[106.1,23.0],[105.9,22.9],[105.3,23.4],[104.8,23.1],[104.7,22.9],[104.3,22.7],[104.1,22.8],[104.0,22.6],[103.6,22.8],[103.5,22.6],[103.3,22.8],[103.0,22.4],[102.4,22.7],[102.1,22.4],[101.7,22.5],[101.6,22.2],[101.7,21.9],[101.8,21.2],[101.3,21.2],[101.1,21.8],[100.8,21.7],[100.6,21.5],[100.1,21.5],[99.9,21.8],[99.9,22.0],[99.3,22.1],[99.2,22.2],[99.5,23.0],[98.9,23.2],[98.8,23.7],[98.7,23.9],[98.8,24.1],[98.0,24.1],[97.6,23.9],[97.7,24.2],[97.5,24.6],[97.8,25.2],[98.0,25.3],[98.1,25.6],[98.3,25.6],[98.5,25.8],[98.7,25.9],[98.6,26.1],[98.7,26.6],[98.7,27.6],[98.5,27.7],[98.3,27.6],[98.1,28.2],[97.6,28.5],[97.3,28.2],[97.1,28.4],[96.3,28.4],[96.5,28.8],[96.5,29.0],[96.2,28.9],[96.2,29.1],[96.4,29.2],[96.1,29.4],[95.9,29.4],[95.5,29.2],[95.4,29.1],[94.8,29.2],[94.6,29.3],[93.7,28.7],[93.2,28.6],[93.1,28.4],[92.7,28.1],[92.7,27.9],[92.0,27.7],[91.7,27.8],[91.6,27.9],[91.4,28.0],[91.0,28.0],[90.3,28.1],[90.3,28.2],[90.1,28.3],[89.8,28.3],[89.5,28.1],[88.9,27.3],[88.8,27.5],[88.8,27.9],[88.8,28.0],[88.5,28.1],[87.6,27.8],[87.3,27.8],[86.5,28.1],[86.4,27.9],[86.2,28.1],[86.1,27.9],[85.8,28.1],[85.1,28.3],[85.2,28.6],[84.9,28.6],[84.7,28.6],[84.4,28.8],[84.0,29.2],[83.7,29.2],[83.2,29.6],[82.8,29.7],[82.2,30.1],[82.0,30.3],[81.6,30.4],[81.3,30.1],[81.1,30.1],[80.7,30.4],[80.2,30.6],[80.2,30.8],[79.4,31.1],[79.1,31.4],[78.8,31.3],[78.7,31.7],[78.7,32.0],[78.5,32.2],[78.4,32.5],[78.5,32.6],[78.7,32.6],[78.9,32.4],[79.2,32.6],[79.1,33.2],[78.8,33.5],[78.7,34.1],[79.0,34.2],[78.7,34.5],[78.3,34.6],[78.0,35.2],[78.0,35.5],[77.6,35.5],[76.9,35.6],[76.5,35.9],[76.2,35.8],[75.9,36.0],[76.0,36.4],[75.9,36.6],[75.7,36.7],[75.4,36.7],[75.2,37.0],[74.5,37.0],[74.4,37.2],[75.1,37.3],[74.8,38.1],[74.8,38.4],[74.5,38.6],[74.2,38.7],[74.0,38.5],[73.8,38.6],[73.7,38.9],[73.8,39.0],[73.6,39.2],[73.6,39.5],[73.9,39.5],[73.8,39.8],[73.9,40.0],[74.8,40.3],[74.9,40.5],[75.1,40.5],[75.5,40.6],[75.7,40.3],[76.4,40.4],[76.9,41.0],[77.6,41.0],[78.1,41.1],[78.5,41.5],[79.2,41.7],[80.2,42.0],[80.2,42.7],[80.5,42.9],[80.4,43.0],[80.8,43.2],[80.4,44.1],[80.4,44.6],[80.5,44.8],[79.9,44.9],[80.1,45.0],[81.7,45.4],[81.9,45.2],[82.6,45.2],[82.6,45.4],[82.3,45.5],[83.0,47.2],[84.0,47.0],[84.6,47.0],[84.8,46.9],[85.5,47.1],[85.7,47.2],[85.5,47.9],[85.8,48.4],[86.4,48.5],[86.7,48.6],[86.7,48.9],[86.9,49.1],[87.8,49.1],[87.8,48.8],[88.0,48.7],[88.0,48.6],[88.3,48.5],[89.0,48.0],[89.6,48.0],[89.7,47.9],[90.3,47.7],[90.5,47.3],[90.9,46.9],[91.0,46.7],[91.0,46.0],[90.7,45.6],[90.9,45.2],[91.7,45.1],[93.3,45.0],[93.7,44.9],[93.9,44.7],[94.2,44.6],[94.9,44.3],[95.3,44.3],[95.3,44.0],[95.5,44.0],[95.9,43.3],[96.3,42.9],[96.4,42.7],[97.2,42.8],[99.5,42.6],[100.0,42.7],[101.5,42.5],[101.7,42.5],[102.0,42.2],[103.1,42.0],[103.5,41.9],[104.0,41.8],[104.5,41.9],[104.8,41.6],[105.0,41.6],[105.6,41.9],[106.9,42.3],[108.1,42.4],[109.4,42.5],[110.3,42.7],[110.9,43.3],[111.9,43.7],[111.8,43.9],[111.4,44.3],[111.6,44.8],[111.9,45.1],[112.4,45.1],[112.7,44.9],[113.5,44.8],[114.0,44.9],[114.6,45.4],[115.2,45.4],[115.8,45.5],[116.2,45.8],[116.4,46.1],[116.6,46.3],[116.8,46.4],[117.4,46.4],[117.4,46.6],[117.8,46.5],[118.1,46.7],[118.8,46.8],[119.2,46.6],[119.7,46.6],[119.9,46.7],[119.8,47.1],[119.0,47.7],[118.8,47.8],[118.6,47.9],[118.0,48.0],[117.3,47.7],[117.1,47.8],[116.8,47.9],[116.2,47.9],[116.0,47.7],[115.7,47.8],[115.5,48.1],[115.8,48.2],[115.8,48.6],[116.0,48.8],[116.7,49.8],[117.8,49.5],[118.8,50.0],[119.2,50.0],[119.3,50.1],[119.2,50.4],[119.3,50.6],[120.1,51.6],[120.5,51.9],[120.8,52.1],[120.5,52.6],[120.2,52.6],[120.1,52.8],[121.0,53.3],[123.2,53.5],[123.6,53.5],[124.8,53.1],[125.1,53.2],[125.7,53.0],[125.7,52.9],[125.9,52.8],[126.3,52.4],[126.9,51.2],[127.3,50.6],[127.3,50.5],[127.5,50.1],[127.5,49.8],[128.0,49.6],[128.8,49.6],[129.1,49.4],[129.5,49.4],[130.0,49.0],[130.6,48.8],[130.6,48.6],[130.8,48.4],[130.7,48.1],[131.0,47.7],[132.5,47.7],[132.7,48.0],[133.0,48.1],[133.6,48.1],[134.2,48.4],[134.5,48.4],[134.7,48.2],[134.6,48.0],[134.7,47.8],[134.7,47.6],[134.5,47.5],[134.3,47.4],[134.2,47.3],[133.8,46.2],[133.1,45.3],[133.0,45.1],[131.9,45.3],[131.0,44.9],[131.3,44.1],[131.2,43.7],[131.3,43.4],[131.1,43.0],[130.4,42.7],[130.6,42.6],[130.4,42.6],[130.2,42.9],[130.0,43.0],[129.8,42.9],[129.6,42.4],[129.3,42.4],[129.1,42.1],[128.8,42.0],[128.2,42.0],[128.0,41.9],[128.3,41.6],[128.2,41.4],[127.3,41.5],[127.0,41.8],[126.7,41.7],[126.6,41.6],[126.5,41.4],[126.1,41.0],[125.1,40.5],[124.4,40.1],[124.3,39.9],[123.0,39.6],[122.3,39.4],[122.1,39.1],[121.7,39.0],[121.7,38.9],[121.2,38.7],[121.2,39.0],[121.7,39.1],[121.8,39.4],[121.3,39.4],[121.3,39.5],[121.5,39.6],[121.5,39.8],[121.9,40.0],[122.3,40.5],[121.8,40.9],[121.2,40.9],[120.5,40.2],[119.4,39.8],[119.2,39.4],[119.0,39.2],[118.5,39.1],[117.9,39.2],[117.6,38.9],[117.6,38.6],[117.8,38.3],[118.5,38.1],[118.8,38.1],[119.0,37.9],[119.1,37.8],[119.0,37.5],[119.0,37.3],[119.3,37.1],[119.8,37.2],[119.9,37.4],[120.8,37.8],[121.5,37.5],[121.8,37.5],[122.1,37.5],[122.3,37.4],[122.6,37.4],[122.6,37.2],[122.3,36.8],[122.2,36.9],[121.9,37.0],[121.0,36.6],[120.8,36.6],[120.9,36.4],[120.7,36.4],[120.6,36.1],[120.4,36.0],[120.3,36.2],[120.1,36.1],[120.3,36.0],[119.7,35.6],[119.2,34.9],[120.2,34.3],[121.0,32.6],[121.3,32.4],[121.5,32.1],[121.8,32.0],[121.9,31.7],[121.3,31.9],[121.0,31.9],[120.7,32.1],[120.2,32.0],[120.2,31.9],[120.5,32.0],[120.8,31.9],[121.7,31.3],[121.8,31.1],[121.8,30.9],[121.4,30.8],[121.0,30.6],[120.8,30.4],[120.5,30.4],[120.2,30.2],[120.5,30.3],[120.9,30.2],[121.3,30.3],[121.7,30.0],[121.9,29.9],[121.7,29.6],[121.7,29.5],[121.9,29.6],[121.9,29.1],[121.7,29.3],[121.5,29.2],[121.7,29.0],[121.7,28.9],[121.5,28.7],[121.6,28.4],[121.3,28.2],[121.2,28.3],[121.0,28.0],[120.8,28.0],[120.5,27.3],[120.3,27.1],[120.0,26.6],[119.8,26.8],[119.7,26.8],[119.8,26.4],[119.5,26.1],[119.2,26.1],[119.3,25.9],[119.6,26.0],[119.5,25.7],[119.6,25.4],[119.2,25.4],[119.3,25.2],[119.0,25.2],[118.9,24.9],[118.6,24.8],[118.7,24.6],[118.1,24.6],[117.9,24.5],[118.0,24.4],[117.9,24.1],[117.5,23.8],[117.4,23.6],[117.3,23.7],[116.6,23.4],[116.5,22.9],[116.2,22.9],[115.8,22.8],[115.6,22.8],[115.4,22.7],[115.1,22.8],[114.9,22.6],[114.7,22.7],[114.5,22.6],[114.0,22.5],[113.8,22.7],[113.5,23.1],[113.3,22.9],[113.5,22.7],[113.5,22.2],[112.6,21.8],[112.4,21.9],[112.4,21.8],[112.2,21.8],[111.9,21.9],[111.6,21.6],[111.1,21.5],[110.5,21.2],[110.2,20.9],[110.4,20.8],[110.5,20.5],[110.3,20.3],[109.9,20.3],[110.0,20.4],[109.8,20.6],[109.7,21.1],[109.8,21.3],[109.9,21.5],[109.7,21.5],[109.6,21.7],[109.4,21.5],[109.2,21.4],[109.1,21.6],[108.7,21.7],[108.6,21.9],[108.2,21.6],[108.0,21.5]],[[110.9,20.0],[111.0,19.8],[110.6,19.2],[110.5,18.8],[109.7,18.2],[109.0,18.4],[108.7,18.5],[108.7,19.3],[109.2,19.7],[109.2,19.8],[109.7,20.0],[110.3,20.0],[110.6,20.0],[110.7,20.1],[110.9,20.0]],[[114.0,22.5],[114.2,22.6],[114.3,22.5],[114.3,22.3],[113.9,22.4],[114.0,22.5]],[[114.2,22.2],[114.2,22.3],[114.2,22.2]],[[114.0,22.2],[113.8,22.2],[114.0,22.3],[114.0,22.2]],[[103.0,11.3],[103.0,11.4],[103.0,11.3]],[[107.5,14.7],[107.3,14.1],[107.6,13.5],[107.5,12.9],[107.6,12.5],[107.5,12.3],[107.2,12.3],[106.9,12.1],[106.4,11.9],[106.4,11.7],[106.1,11.8],[105.9,11.7],[105.8,11.5],[105.9,11.2],[106.2,11.0],[106.2,10.8],[105.8,11.0],[105.3,10.9],[105.0,10.9],[105.0,10.7],[104.8,10.5],[104.6,10.5],[104.4,10.4],[103.9,10.6],[103.7,10.5],[103.5,10.7],[103.7,10.9],[103.6,11.1],[103.2,10.9],[103.1,11.5],[102.7,12.1],[102.7,12.4],[102.3,13.3],[102.3,13.6],[102.6,13.6],[102.9,14.1],[103.2,14.3],[103.4,14.4],[104.8,14.4],[105.4,14.1],[105.7,14.1],[105.9,13.9],[106.1,14.1],[106.0,14.3],[106.5,14.6],[106.9,14.3],[107.5,14.7]],[[100.1,20.3],[99.9,20.4],[99.7,20.3],[99.5,20.4],[99.5,20.1],[99.1,20.1],[99.0,19.9],[98.8,19.8],[98.3,19.7],[98.0,19.8],[97.7,19.0],[97.8,18.6],[97.4,18.5],[97.7,18.2],[97.7,17.8],[98.4,17.0],[98.7,16.3],[98.9,16.4],[98.8,16.2],[98.6,15.9],[98.5,15.3],[98.3,15.3],[98.2,15.0],[98.5,14.5],[99.0,13.9],[99.1,13.7],[99.2,13.0],[99.6,11.8],[99.2,11.1],[98.8,10.6],[98.8,10.3],[98.7,10.2],[98.5,10.2],[98.5,10.7],[98.6,10.9],[98.8,11.7],[98.7,11.7],[98.6,11.9],[98.6,12.8],[98.6,13.2],[98.2,13.8],[98.2,13.7],[97.6,16.1],[97.6,16.5],[97.4,16.5],[97.2,17.1],[97.0,17.3],[96.8,17.2],[96.9,16.9],[96.8,16.7],[96.5,16.5],[96.3,16.6],[96.2,16.8],[96.2,16.6],[96.1,16.3],[95.3,15.7],[95.4,16.0],[95.2,15.8],[94.9,16.0],[94.9,16.2],[94.8,16.0],[94.7,16.1],[94.7,16.4],[94.4,16.1],[94.2,16.0],[94.3,16.5],[94.6,17.6],[94.4,18.2],[94.1,18.9],[94.0,19.1],[93.9,19.1],[93.9,18.9],[93.7,19.0],[93.5,19.4],[93.7,19.3],[94.0,19.3],[93.9,19.5],[93.4,20.0],[93.2,20.0],[93.1,19.9],[93.0,20.1],[93.1,20.4],[92.9,20.1],[92.7,20.6],[92.7,20.3],[92.4,20.7],[92.2,21.1],[92.2,21.4],[92.4,21.4],[92.6,21.3],[92.6,21.9],[92.7,22.1],[92.8,22.0],[93.2,22.2],[93.1,22.8],[93.2,23.0],[93.3,23.1],[93.4,23.5],[93.3,24.1],[93.5,24.0],[93.7,24.0],[94.0,23.9],[94.2,24.0],[94.7,25.1],[94.6,25.2],[94.6,25.4],[94.9,25.6],[95.1,26.0],[95.1,26.5],[95.2,26.6],[95.8,27.0],[96.1,27.2],[96.7,27.3],[97.1,27.1],[96.9,27.4],[96.9,27.6],[97.3,27.9],[97.3,28.2],[97.5,28.5],[97.9,28.4],[98.1,28.2],[98.3,27.6],[98.4,27.6],[98.7,27.6],[98.7,26.9],[98.7,26.6],[98.6,26.1],[98.7,25.9],[98.3,25.6],[98.1,25.6],[98.1,25.4],[97.7,25.0],[97.7,24.8],[97.5,24.6],[97.7,24.2],[97.6,24.0],[97.8,23.9],[98.0,24.1],[98.8,24.1],[98.7,23.9],[98.9,23.3],[99.1,23.1],[99.3,23.1],[99.5,23.0],[99.2,22.1],[99.8,22.1],[100.1,21.6],[100.6,21.5],[101.1,21.8],[101.2,21.6],[100.7,21.2],[100.6,21.0],[100.6,20.9],[100.4,20.8],[100.2,20.6],[100.1,20.3]],[[98.2,10.9],[98.3,10.8],[98.2,10.9],[98.2,10.9]],[[98.2,9.9],[98.3,10.1],[98.2,9.9]],[[98.2,11.5],[98.3,11.8],[98.2,11.5]],[[98.5,11.9],[98.5,12.1],[98.6,11.9],[98.5,11.9]],[[98.5,11.7],[98.5,11.6],[98.4,11.8],[98.5,11.7]],[[98.4,12.6],[98.4,12.3],[98.3,12.6],[98.4,12.6]],[[98.1,12.2],[98.1,12.3],[98.1,12.2]],[[94.5,15.9],[94.5,16.1],[94.5,15.9]],[[97.6,16.2],[97.5,16.5],[97.6,16.5],[97.6,16.2]],[[93.7,18.7],[93.5,18.9],[93.7,18.9],[93.7,18.7]],[[93.5,19.9],[93.4,19.9],[93.5,19.9]],[[93.7,19.6],[94.0,19.4],[93.8,19.3],[93.7,19.5],[93.7,19.6]],[[98.1,11.7],[98.1,11.8],[98.1,11.7]],[[98.1,12.4],[97.9,12.3],[98.1,12.4]],[[98.3,13.1],[98.2,13.2],[98.3,13.1]],[[94.8,15.8],[94.8,15.9],[94.8,15.8]],[[93.0,19.9],[92.9,20.1],[93.0,19.9]],[[115.1,4.9],[115.3,4.4],[115.1,4.4],[115.0,4.7],[115.1,4.9]],[[115.0,4.9],[114.8,4.8],[114.8,4.3],[114.7,4.0],[114.3,4.3],[114.2,4.5],[115.0,5.0],[115.0,4.9]],[[91.6,27.8],[91.6,27.6],[92.0,27.4],[92.0,27.1],[92.1,27.0],[91.9,26.9],[91.7,26.8],[91.5,26.9],[90.7,26.8],[90.2,26.9],[89.9,26.7],[89.7,26.7],[89.0,26.9],[88.8,27.2],[89.4,28.0],[89.9,28.3],[90.2,28.3],[90.5,28.1],[91.0,28.0],[91.3,28.1],[91.6,27.9],[91.6,27.8]],[[89.0,22.1],[88.9,22.9],[88.9,23.2],[88.7,23.2],[88.7,23.5],[88.6,23.7],[88.7,24.2],[88.1,24.6],[88.0,24.7],[88.2,24.9],[88.4,25.0],[88.6,25.2],[88.8,25.2],[89.0,25.3],[88.8,25.5],[88.5,25.5],[88.1,25.9],[88.2,26.1],[88.5,26.4],[88.3,26.5],[88.6,26.4],[88.7,26.3],[88.9,26.2],[89.0,26.4],[89.3,26.0],[89.5,26.0],[89.6,26.2],[89.8,25.9],[89.8,25.3],[90.0,25.3],[90.2,25.2],[92.2,25.1],[92.5,24.9],[92.2,24.9],[92.1,24.4],[91.9,24.3],[91.8,24.2],[91.7,24.2],[91.3,24.1],[91.2,23.8],[91.3,23.1],[91.4,23.2],[91.5,23.0],[91.7,23.0],[91.9,23.5],[91.9,23.7],[92.1,23.7],[92.3,23.5],[92.4,22.9],[92.5,22.4],[92.6,21.4],[92.3,21.4],[92.2,21.2],[92.3,20.8],[92.2,21.0],[91.7,22.5],[91.5,22.8],[91.2,22.6],[90.8,22.7],[90.6,23.1],[90.6,23.6],[90.4,23.4],[90.5,23.4],[90.6,23.1],[90.4,22.8],[90.6,22.4],[90.5,22.2],[90.3,21.9],[90.1,21.9],[90.1,22.1],[89.9,22.2],[90.0,22.5],[89.8,22.3],[89.8,22.0],[89.6,21.8],[89.5,22.3],[89.5,21.9],[89.3,21.7],[89.1,21.9],[89.0,22.1]],[[91.2,22.2],[91.1,22.5],[91.2,22.2]],[[91.6,22.4],[91.4,22.6],[91.6,22.4]],[[90.8,22.1],[90.5,22.1],[90.7,22.4],[90.6,22.7],[90.6,22.9],[90.9,22.5],[90.8,22.1]],[[91.9,21.8],[91.9,21.9],[91.9,21.8]],[[92.0,21.5],[91.9,21.7],[92.0,21.6],[92.0,21.5]],[[90.6,23.0],[90.6,23.0],[90.6,23.0]],[[50.6,25.9],[50.5,26.1],[50.6,26.2],[50.6,25.9]],[[48.9,38.4],[48.6,38.4],[48.0,38.9],[48.3,39.0],[48.1,39.2],[48.3,39.4],[48.1,39.6],[47.9,39.7],[46.5,38.9],[46.5,39.2],[46.4,39.4],[46.5,39.6],[46.2,39.6],[45.7,40.0],[45.9,40.0],[46.0,40.2],[45.6,40.4],[45.4,40.6],[45.6,40.8],[45.4,41.0],[45.1,41.1],[45.1,41.2],[45.0,41.3],[45.3,41.5],[45.7,41.3],[45.9,41.2],[46.2,41.2],[46.4,41.1],[46.7,41.2],[46.2,41.6],[46.4,41.9],[46.8,41.7],[47.2,41.5],[47.3,41.3],[47.9,41.2],[48.1,41.5],[48.4,41.6],[48.6,41.8],[49.6,40.7],[50.3,40.4],[49.7,40.2],[49.5,40.1],[49.3,39.6],[49.4,39.4],[49.2,39.1],[49.0,39.1],[48.9,38.8],[48.9,38.4]],[[143.2,-11.9],[143.1,-12.2],[143.4,-12.6],[143.6,-13.4],[143.6,-13.9],[143.8,-14.4],[144.1,-14.4],[144.3,-14.3],[144.6,-14.3],[145.2,-14.9],[145.5,-16.5],[145.8,-16.9],[146.1,-17.4],[146.0,-18.3],[146.3,-18.6],[146.3,-18.8],[146.5,-19.1],[147.3,-19.4],[147.5,-19.4],[147.7,-19.8],[148.6,-20.1],[148.8,-20.4],[148.7,-20.5],[148.8,-20.7],[149.1,-21.0],[149.4,-21.6],[149.7,-22.3],[150.0,-22.6],[150.0,-22.2],[150.5,-22.6],[150.6,-22.4],[150.8,-22.9],[150.8,-23.5],[151.5,-24.0],[151.8,-24.1],[152.1,-24.5],[152.9,-25.4],[153.0,-25.8],[153.2,-26.0],[153.2,-27.4],[153.4,-27.8],[153.6,-28.9],[153.3,-29.3],[153.3,-29.9],[153.0,-30.6],[153.0,-31.2],[152.8,-31.8],[152.3,-32.6],[151.9,-32.8],[151.5,-33.3],[151.3,-33.9],[151.1,-34.0],[151.0,-34.3],[150.8,-35.0],[150.7,-35.1],[150.2,-35.8],[150.0,-36.9],[149.9,-37.5],[149.5,-37.8],[148.3,-37.8],[147.9,-37.9],[146.9,-38.7],[146.2,-38.7],[146.5,-39.0],[146.4,-39.1],[146.1,-38.8],[145.6,-38.7],[145.4,-38.5],[145.5,-38.3],[145.3,-38.2],[145.0,-38.5],[144.7,-38.3],[145.0,-38.3],[145.1,-38.0],[144.5,-38.1],[144.6,-38.2],[144.4,-38.3],[143.5,-38.8],[142.5,-38.4],[142.2,-38.4],[141.7,-38.3],[141.5,-38.4],[141.2,-38.2],[140.6,-38.0],[139.9,-37.4],[139.7,-37.1],[139.8,-36.8],[139.7,-36.4],[139.5,-36.0],[139.0,-35.7],[139.1,-35.5],[139.3,-35.6],[139.3,-35.4],[139.1,-35.4],[138.9,-35.5],[138.5,-35.6],[138.2,-35.6],[138.5,-35.0],[138.4,-34.7],[138.2,-34.3],[138.0,-34.3],[137.7,-35.1],[136.9,-35.2],[137.1,-34.9],[137.4,-34.9],[137.5,-34.6],[137.5,-34.2],[137.7,-33.9],[137.9,-33.6],[137.9,-33.3],[138.0,-33.1],[137.9,-32.7],[137.1,-33.7],[136.5,-34.0],[135.9,-34.6],[136.0,-34.9],[135.5,-34.8],[135.2,-34.6],[135.2,-34.5],[135.4,-34.6],[135.2,-33.9],[134.9,-33.6],[134.8,-33.3],[134.3,-33.2],[134.1,-32.8],[134.2,-32.7],[133.7,-32.2],[133.4,-32.2],[132.8,-32.0],[132.3,-32.0],[131.4,-31.6],[131.1,-31.5],[130.8,-31.6],[129.2,-31.7],[127.3,-32.3],[126.8,-32.3],[126.1,-32.3],[124.8,-32.9],[124.4,-33.0],[124.1,-33.1],[123.7,-33.8],[122.2,-34.0],[122.0,-33.9],[121.4,-33.8],[119.8,-34.0],[119.2,-34.5],[118.9,-34.5],[118.1,-35.0],[117.6,-35.1],[116.5,-35.0],[116.0,-34.8],[115.7,-34.5],[115.3,-34.3],[115.0,-34.3],[115.0,-33.8],[115.1,-33.6],[115.4,-33.6],[115.6,-33.4],[115.7,-31.9],[115.1,-30.6],[115.0,-30.2],[115.0,-29.4],[114.6,-28.9],[114.5,-28.5],[114.2,-28.1],[114.1,-27.5],[113.7,-26.9],[113.2,-26.2],[113.3,-26.2],[113.4,-26.1],[113.5,-26.4],[113.7,-26.6],[113.8,-26.3],[113.6,-26.1],[113.4,-25.7],[113.5,-25.6],[113.7,-25.8],[113.7,-26.1],[113.9,-26.3],[114.2,-26.3],[114.2,-26.0],[113.4,-24.4],[113.4,-24.1],[113.5,-23.7],[113.8,-23.4],[113.8,-22.9],[113.7,-22.6],[114.0,-21.9],[114.1,-21.9],[114.2,-22.3],[114.3,-22.4],[114.6,-21.9],[114.9,-21.7],[115.5,-21.5],[116.0,-21.0],[116.6,-20.7],[117.1,-20.6],[117.4,-20.7],[118.2,-20.4],[118.8,-20.3],[119.1,-20.0],[119.6,-20.0],[120.2,-19.9],[120.9,-19.7],[121.2,-19.5],[121.5,-19.1],[121.8,-18.5],[122.3,-18.2],[122.3,-18.0],[122.1,-17.4],[122.3,-17.1],[122.7,-16.8],[122.8,-16.6],[123.1,-16.7],[123.5,-17.4],[123.6,-17.4],[123.6,-17.1],[123.8,-17.1],[123.9,-16.9],[123.5,-16.5],[123.7,-16.2],[123.9,-16.4],[124.1,-16.3],[124.8,-16.4],[124.4,-16.2],[124.6,-16.1],[124.7,-15.9],[124.5,-15.8],[124.4,-15.6],[124.7,-15.3],[125.0,-15.4],[125.1,-15.3],[124.9,-15.3],[125.1,-15.0],[125.3,-15.1],[125.2,-14.7],[125.3,-14.6],[125.6,-14.5],[125.6,-14.3],[125.7,-14.5],[126.0,-14.5],[126.0,-14.0],[126.2,-14.1],[126.4,-14.0],[126.7,-14.1],[126.8,-13.9],[127.0,-13.8],[127.5,-14.1],[128.2,-14.7],[128.1,-15.3],[128.2,-15.3],[128.2,-15.1],[128.3,-14.9],[128.4,-14.8],[128.6,-14.8],[129.1,-14.9],[129.2,-15.1],[129.3,-14.9],[129.6,-15.1],[129.6,-14.9],[129.8,-14.8],[129.7,-14.7],[129.7,-14.6],[129.4,-14.4],[129.8,-13.6],[130.3,-13.3],[130.2,-13.1],[130.6,-12.5],[130.8,-12.5],[130.9,-12.4],[131.2,-12.2],[131.7,-12.3],[132.7,-12.1],[132.5,-11.5],[132.1,-11.5],[131.8,-11.3],[132.0,-11.2],[132.2,-11.3],[132.3,-11.2],[132.7,-11.5],[133.0,-11.4],[133.2,-11.7],[133.9,-11.8],[134.2,-12.0],[134.8,-12.1],[135.2,-12.2],[135.8,-11.9],[135.8,-11.9],[135.7,-12.2],[136.3,-12.4],[136.3,-12.2],[136.4,-11.9],[136.9,-12.3],[136.5,-12.8],[136.6,-13.0],[136.4,-13.2],[136.2,-13.2],[135.9,-13.3],[136.0,-13.8],[135.9,-14.2],[135.5,-14.6],[135.4,-14.9],[136.2,-15.4],[136.5,-15.7],[136.6,-15.7],[136.7,-15.8],[137.0,-15.9],[137.7,-16.2],[138.1,-16.6],[139.1,-17.0],[139.2,-17.3],[140.2,-17.7],[140.7,-17.5],[141.2,-16.6],[141.4,-16.2],[141.6,-15.2],[141.5,-14.5],[141.6,-14.2],[141.5,-13.9],[141.5,-13.6],[141.7,-12.8],[141.9,-12.8],[141.9,-12.6],[141.7,-12.5],[141.8,-12.1],[142.0,-12.1],[142.1,-11.3],[142.3,-10.9],[142.5,-10.7],[142.6,-10.9],[142.8,-11.1],[142.9,-11.8],[143.2,-11.9]],[[139.5,-16.6],[139.2,-16.7],[139.2,-16.5],[139.6,-16.4],[139.5,-16.6]],[[136.7,-13.8],[136.9,-13.8],[136.8,-14.1],[136.9,-14.2],[136.8,-14.3],[136.5,-14.2],[136.4,-13.9],[136.7,-13.7],[136.7,-13.8]],[[130.5,-11.7],[130.6,-11.8],[130.1,-11.8],[130.2,-11.7],[130.2,-11.4],[130.5,-11.7]],[[130.6,-11.4],[131.3,-11.2],[131.5,-11.4],[130.9,-11.9],[130.6,-11.7],[130.4,-11.4],[130.4,-11.2],[130.6,-11.4]],[[142.3,-10.7],[142.1,-10.7],[142.3,-10.7]],[[142.3,-10.2],[142.2,-10.2],[142.3,-10.2]],[[146.3,-18.2],[146.3,-18.4],[146.1,-18.3],[146.3,-18.2]],[[136.6,-11.4],[136.7,-11.0],[136.6,-11.4]],[[136.3,-11.6],[136.4,-11.5],[136.3,-11.6]],[[137.1,-15.8],[136.9,-15.7],[137.1,-15.7],[137.1,-15.8]],[[136.6,-15.6],[136.6,-15.5],[136.6,-15.6]],[[139.5,-17.1],[139.6,-17.0],[139.5,-17.1]],[[136.2,-13.8],[136.1,-13.8],[136.2,-13.8]],[[132.6,-11.3],[132.5,-11.1],[132.6,-11.0],[132.6,-11.3]],[[125.2,-14.6],[125.2,-14.5],[125.2,-14.6]],[[124.6,-15.4],[124.5,-15.3],[124.6,-15.4]],[[105.7,-10.5],[105.6,-10.5],[105.7,-10.5]],[[96.8,-12.2],[96.8,-12.2],[96.8,-12.2]],[[66.5,37.4],[67.8,37.2],[68.0,37.0],[69.0,37.3],[69.2,37.2],[69.3,37.1],[69.4,37.4],[69.6,37.6],[70.1,37.5],[70.2,37.8],[70.2,37.9],[70.7,38.4],[71.0,38.4],[71.3,38.2],[71.3,37.9],[71.5,37.9],[71.5,37.8],[71.4,37.1],[71.5,36.9],[71.7,36.7],[72.2,36.9],[72.7,37.0],[72.9,37.3],[73.4,37.5],[73.6,37.4],[73.8,37.2],[74.3,37.4],[74.8,37.3],[74.4,37.2],[74.5,37.0],[74.0,36.8],[73.7,36.9],[73.1,36.9],[72.2,36.7],[71.2,36.1],[71.6,35.5],[71.6,35.1],[71.1,34.6],[71.0,34.4],[71.1,34.2],[70.8,34.0],[70.4,34.0],[70.0,34.0],[70.1,33.7],[70.2,33.5],[70.1,33.2],[69.5,33.0],[69.3,32.5],[69.2,31.8],[69.0,31.7],[68.2,31.8],[67.6,31.5],[67.7,31.4],[67.5,31.2],[66.8,31.3],[66.4,30.9],[66.3,30.6],[66.2,30.1],[66.3,29.9],[65.1,29.6],[64.3,29.5],[64.1,29.4],[63.6,29.5],[62.5,29.4],[60.8,29.9],[61.8,30.9],[61.8,31.3],[60.9,31.5],[60.8,32.2],[60.6,33.0],[60.7,33.3],[60.9,33.5],[60.6,33.6],[60.5,33.7],[60.5,34.1],[60.8,34.4],[60.7,34.5],[61.0,34.8],[61.1,35.2],[61.3,35.5],[61.4,35.6],[61.6,35.4],[61.9,35.5],[62.4,35.2],[62.6,35.2],[63.1,35.5],[63.2,35.7],[63.1,35.9],[64.0,36.0],[64.4,36.2],[64.6,36.4],[64.8,37.1],[65.1,37.2],[65.5,37.2],[65.6,37.5],[65.8,37.6],[66.1,37.4],[66.5,37.4]],[[77.0,35.1],[76.8,35.6],[77.7,35.5],[77.0,35.1]]];
+
+/* ================= Web Mercator 投影 ================= */
+function mercY(lat){
+  var l = clamp(lat, -85.05112878, 85.05112878) * Math.PI / 180;
+  return Math.log(Math.tan(Math.PI / 4 + l / 2));
+}
+function mercYInv(y){ return (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI; }
+var MERC_MIN = mercY(17.5), MERC_MAX = mercY(54.0);
+var MERC_Y_TOP = mercY(54.0), MERC_Y_BOT = mercY(17.5); // 北高南低，y 向下为正
+
+/* ================= 数据装载与校验 ================= */
+var raw = '';
+try { raw = ($('wa-data').textContent || '').trim(); } catch (e) {}
+var DATA = null, loadErr = '';
+if (!raw || raw.charAt(0) !== '{'){
+  loadErr = '模板占位符尚未替换为 JSON 数据。';
+} else {
+  try { DATA = JSON.parse(raw); }
+  catch (e) { loadErr = 'JSON 解析失败：' + (e && e.message ? e.message : String(e)); }
+}
+function showState(title, msg, code, icon){
+  $('stateTitle').textContent = title;
+  $('stateMsg').textContent = msg;
+  $('stateCode').textContent = code || '';
+  if (icon) $('stateIco').innerHTML = icon;
+  $('state').hidden = false;
+  var c = $('ctrlCard'); if (c) c.hidden = true;
+  var l = $('legendCard'); if (l) l.hidden = true;
+  var s = $('statsCard'); if (s) s.hidden = true;
+}
+function normalizeData(d){
+  if (!d || typeof d !== 'object') return { error: '数据不是 JSON 对象。' };
+  var meta = d.meta && typeof d.meta === 'object' ? d.meta : {};
+  // 两种来源：① App 图层契约（bounds=[w,h]，provs=[name,null,rings]，counties 20 字段，已投影）
+  //           ② 传统经纬度契约（bounds={minLon,...}，provinces=[{rings}]，counties=[lon,lat,ws,dir]）
+  var projected = Array.isArray(d.bounds);
+  var b = null;
+  if (!projected) {
+    var bounds = d.bounds && typeof d.bounds === 'object' ? d.bounds : null;
+    if (bounds) {
+      var t = {
+        minLon: numOrNull(bounds.minLon), maxLon: numOrNull(bounds.maxLon),
+        minLat: numOrNull(bounds.minLat), maxLat: numOrNull(bounds.maxLat)
+      };
+      if (t.minLon !== null && t.maxLon !== null && t.minLat !== null && t.maxLat !== null) b = t;
+    }
+    if (!b) b = { minLon: 73.0, maxLon: 135.5, minLat: 17.5, maxLat: 54.0 };
+    if (!(b.maxLon > b.minLon)) { b.minLon = 73.0; b.maxLon = 135.5; }
+    if (!(b.maxLat > b.minLat)) { b.minLat = 17.5; b.maxLat = 54.0; }
+  }
+  var provinces = Array.isArray(d.provinces) ? d.provinces : (Array.isArray(d.provs) ? d.provs : []);
+  var labels = Array.isArray(d.labels) ? d.labels : (Array.isArray(d.provinceLabels) ? d.provinceLabels : []);
+  var counties = Array.isArray(d.counties) ? d.counties : [];
+  var frames = Array.isArray(d.frames) ? d.frames.filter(function(f){ return f && Array.isArray(f.counties); }) : [];
+  var proj = null;
+  if (projected && Array.isArray(d._proj) && d._proj.length >= 4) {
+    proj = [+d._proj[0], +d._proj[1], +d._proj[2], +d._proj[3]];
+    if (!(proj[2] > proj[0]) || !(proj[3] > proj[1])) proj = null;
+  }
+  return {
+    meta: meta, bounds: b, projected: projected, proj: proj,
+    provinces: provinces, labels: labels, counties: counties, frames: frames
+  };
+}
+function provRings(pr){
+  if (!pr) return [];
+  if (Array.isArray(pr)) return Array.isArray(pr[2]) ? pr[2] : [];
+  if (Array.isArray(pr.rings)) return pr.rings;
+  return [];
+}
+
+if (!loadErr) DATA = normalizeData(DATA);
+if (!loadErr && DATA.error) loadErr = DATA.error;
+if (!loadErr && (!DATA || !DATA.counties || !DATA.counties.length)){
+  loadErr = 'counties 字段缺失或为空，没有可用的风场站点数据。';
+}
+if (loadErr){
+  showState('风场数据不可用', '页面已停止绘图，但不会白屏。请通过天气 Atlas 应用重新导出后再打开本文件。', loadErr);
+  return;
+}
+
+/* ================= 站点预处理（支持两种契约） ================= */
+var stations = [];
+var vectorStations = [];
+function parseCountyRow(r){
+  if (!Array.isArray(r) || r.length < 3) return null;
+  var x = numOrNull(r[0]), y = numOrNull(r[1]);
+  if (x === null || y === null) return null;
+  var std = DATA.projected || r.length >= 10 || typeof r[2] === 'string';
+  var name = '', prov = '', city = '', weather = '', ws = null, dirRaw = null, t = null, rh = null;
+  if (std) {
+    name = r[2] == null ? '' : String(r[2]);
+    prov = r[3] == null ? '' : String(r[3]);
+    city = r[4] == null ? '' : String(r[4]);
+    weather = r[5] == null ? '' : String(r[5]);
+    t = numOrNull(r[6]); rh = numOrNull(r[7]);
+    ws = numOrNull(r[8]); dirRaw = r[9];
+  } else {
+    // 旧格式 [lon,lat,ws,dir]
+    ws = numOrNull(r[2]); dirRaw = r[3];
+  }
+  if (ws === null || !Number.isFinite(ws)) return null;
+  if (ws < 0) ws = 0;
+  var rx, ry;
+  if (DATA.projected) { rx = x; ry = y; }
+  else { rx = projX(x); ry = projY(y); }
+  if (!Number.isFinite(rx) || !Number.isFinite(ry)) return null;
+  var vec = windVector(dirRaw);
+  return {
+    x: rx, y: ry,
+    lon: DATA.projected ? null : x, lat: DATA.projected ? null : y,
+    ws: ws, dirRaw: dirRaw, dirDeg: vec ? vec.fromDeg : null,
+    u: vec ? vec.u * ws : 0, v: vec ? vec.v * ws : 0, hasDir: !!vec,
+    name: name, prov: prov, city: city, weather: weather, t: t, rh: rh
+  };
+}
+function buildStations(rows){
+  stations = []; vectorStations = [];
+  for (var ci = 0; ci < rows.length; ci++){
+    var st = parseCountyRow(rows[ci]);
+    if (!st) continue;
+    stations.push(st);
+    if (st.hasDir) vectorStations.push(st);
+  }
+}
+
+/* ================= 地图投影与视图 ================= */
+/* 投影坐标模式：x/y 即 0..REF_W / 0..REF_H 的投影坐标（Mercator），无需再变换。
+   经纬度模式：按 Web Mercator 投影到 REF_W×REF_H。 */
+var bounds = DATA.bounds || { minLon: 73.0, maxLon: 135.5, minLat: 17.5, maxLat: 54.0 };
+var REF_W = 1000, REF_H = 700;
+var lonSpan = 62.5, mercTop = 0, mercBot = 0, mercSpan = 1;
+var projX, projY, invProjX, invProjY;
+
+if (DATA.projected) {
+  REF_W = Math.max(100, numOrNull(bounds[0]) || 1000);
+  REF_H = Math.max(100, numOrNull(bounds[1]) || 700);
+  var P = DATA.proj;
+  if (P) {
+    var pMinLon = P[0], pMinLat = P[1], pMaxLon = P[2], pMaxLat = P[3];
+    projX = function(lon){ return (lon - pMinLon) / (pMaxLon - pMinLon) * REF_W; };
+    projY = function(lat){ return (mercY(pMaxLat) - mercY(lat)) / (mercY(pMaxLat) - mercY(pMinLat)) * REF_H; };
+    invProjX = function(x){ return pMinLon + x / REF_W * (pMaxLon - pMinLon); };
+    invProjY = function(y){ return mercYInv(mercY(pMaxLat) - y / REF_H * (mercY(pMaxLat) - mercY(pMinLat))); };
+    lonSpan = pMaxLon - pMinLon;
+    mercTop = mercY(pMaxLat); mercBot = mercY(pMinLat);
+  } else {
+    // 没有 _proj 时：x/y 直接当参考坐标使用（线性比例投影，仅影响网格与箭头，不影响视觉对齐）
+    projX = function(v){ return v; };
+    projY = function(v){ return v; };
+    invProjX = function(v){ return v; };
+    invProjY = function(v){ return v; };
+  }
+} else {
+  lonSpan = bounds.maxLon - bounds.minLon;
+  mercTop = mercY(bounds.maxLat); mercBot = mercY(bounds.minLat);
+  mercSpan = mercTop - mercBot;
+  REF_H = REF_W * (mercSpan / (lonSpan * Math.PI / 180));
+  projX = function(lon){ return (lon - bounds.minLon) / lonSpan * REF_W; };
+  projY = function(lat){ return (mercTop - mercY(lat)) / mercSpan * REF_H; };
+  invProjX = function(px){ return bounds.minLon + (px / REF_W) * lonSpan; };
+  invProjY = function(py){ return mercYInv(mercTop - (py / REF_H) * mercSpan); };
+}
+
+function ptRefX(pt){
+  if (DATA.projected) return numOrNull(pt[0]) || 0;
+  return projX(numOrNull(pt[0]) || 0);
+}
+function ptRefY(pt){
+  if (DATA.projected) return numOrNull(pt[1]) || 0;
+  return projY(numOrNull(pt[1]) || 0);
+}
+function refXOf(lon){ return DATA.projected ? projX(lon) : projX(lon); }
+function refYOf(lat){ return DATA.projected ? projY(lat) : projY(lat); }
+function gridFromRef(rx, ry){ return { gx: rx / REF_W * (GRID_COLS - 1), gy: ry / REF_H * (GRID_ROWS - 1) }; }
+var geoRanges = (function(){
+  if (DATA.projected && DATA.proj) return { minLon: DATA.proj[0], maxLon: DATA.proj[2], minLat: DATA.proj[1], maxLat: DATA.proj[3] };
+  if (DATA.projected) return { minLon: 73.0, maxLon: 135.5, minLat: 17.5, maxLat: 54.0 };
+  return { minLon: bounds.minLon, maxLon: bounds.maxLon, minLat: bounds.minLat, maxLat: bounds.maxLat };
+})();
+
+buildStations(DATA.counties);
+if (!stations.length){
+  showState('暂无有效风场站点', '所有区县点的风速为空或风向无法解析。风场图需要至少一个有效站点。', '有效站 = 0 / 总点 = ' + DATA.counties.length);
+  return;
+}
+
+/* ================= 地图投影与视图（画布） ================= */
+var stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+var tip = $('tip');
+var dpr = 1, wrapW = 320, wrapH = 420, fit = 1;
+var view = { s: 1, vx: 0, vy: 0, init: false };
+function TL(){ return { ox: (wrapW - REF_W * view.s) / 2 + view.vx, oy: (wrapH - REF_H * view.s) / 2 + view.vy }; }
+function clearTrail(){
+  if (trail && trail.ctx){
+    trail.ctx.setTransform(1,0,0,1,0,0);
+    trail.ctx.globalCompositeOperation = 'source-over';
+    trail.ctx.clearRect(0,0,trail.w,trail.h);
+    trail.viewKey = '';
+    trail.staticDone = false;
+    trail.animFrame = -1;
+  }
+  invalidateParticlePrev();
+}
+function resetView(){
+  fit = Math.min(wrapW / REF_W, wrapH / REF_H) * 0.92;
+  view.s = fit; view.vx = 0; view.vy = 0; view.init = true;
+  hideTip(); clearTrail();
+  draw();
+}
+function clampView(){
+  var rx = REF_W * view.s / 2, ry = REF_H * view.s / 2, hw = wrapW / 2, hh = wrapH / 2;
+  view.vx = clamp(view.vx, -hw - rx + 80, hw + rx - 80);
+  view.vy = clamp(view.vy, -hh - ry + 80, hh + ry - 80);
+}
+function zoomAt(mx, my, k){
+  // 以 (mx,my) 为锚点：按旧 scale/tx/ty 求锚点的世界（参考）坐标，再改 scale 并反解平移
+  var t = TL(), s0 = view.s;
+  if (!(s0 > 0) || !isFinite(mx) || !isFinite(my)) return;
+  var rx = (mx - t.ox) / s0, ry = (my - t.oy) / s0;
+  var s1 = clamp(s0 * k, fit * 0.55, fit * 16);
+  if (Math.abs(s1 - s0) < 1e-9) return;
+  var ox = (wrapW - REF_W * s1) / 2, oy = (wrapH - REF_H * s1) / 2;
+  view.s = s1;
+  view.vx = mx - ox - rx * s1;
+  view.vy = my - oy - ry * s1;
+  // 缩放时不对平移做硬夹取，避免把锚点推走（平移时再 clamp）
+  clearTrail();
+  draw();
+}
+function zoomCenter(k){ zoomAt(wrapW / 2, wrapH / 2, k); }
+
+/* ================= 时次帧 ================= */
+var frameIdx = 0;
+function frameList(){
+  if (DATA.frames.length) return DATA.frames;
+  return [{ counties: DATA.counties, meta: DATA.meta, label: DATA.meta.updated || '' }];
+}
+function activeMeta(){
+  var f = frameList()[frameIdx];
+  return (f && f.meta && typeof f.meta === 'object') ? f.meta : DATA.meta;
+}
+function activeCounties(){
+  var f = frameList()[frameIdx];
+  return (f && Array.isArray(f.counties)) ? f.counties : DATA.counties;
+}
+function renderTimeBar(){
+  var bar = $('timeBar'); if (!bar) return;
+  var list = frameList();
+  if (list.length <= 1) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
+  bar.classList.add('show');
+  bar.innerHTML = list.map(function(f, i){
+    var lb = f.label || f.time || ('第 ' + (i + 1) + ' 帧');
+    return '<button class="' + (i === frameIdx ? 'on' : '') + '" data-i="' + i + '">' + esc(lb) + '</button>';
+  }).join('');
+}
+function selectFrame(i){
+  var list = frameList();
+  if (i < 0 || i >= list.length) return;
+  frameIdx = i;
+  var rows = activeCounties();
+  buildStations(rows);
+  buildGStations();
+  buildStationRef();
+  computeStats();
+  resetDerived();
+  clearTrail();
+  renderTimeBar();
+  renderHeader();
+  renderStats();
+  renderLegend();
+  draw();
+}
+
+/* 统计（随帧变化） */
+var statAvg = 0, statMax = null, validCount = 0, statByBand = null;
+function computeStats(){
+  validCount = stations.length;
+  statSum = 0; statMax = null;
+  statByBand = {微风:0, 和风:0, 强风:0, 大风:0, 极强风:0};
+  for (var si = 0; si < stations.length; si++){
+    var st = stations[si];
+    statSum += st.ws;
+    if (!statMax || st.ws > statMax.ws) statMax = st;
+    var bn = speedBandName(st.ws); if (statByBand[bn] !== undefined) statByBand[bn]++;
+  }
+  statAvg = validCount ? statSum / validCount : 0;
+}
+var statSum = 0;
+
+/* ================= 网格构建（72×44，IDW，带 n 近邻缓存） ================= */
+/* 网格覆盖 bounds，使用 Mercator 归一化坐标。lon 线性，y 用 Mercator。 */
+var GRID_COLS = 72, GRID_ROWS = 44;
+var grid = {
+  cols: GRID_COLS, rows: GRID_ROWS,
+  u: new Float32Array(GRID_COLS * GRID_ROWS), // 去向 u 分量 km/h
+  v: new Float32Array(GRID_COLS * GRID_ROWS), // 去向 v 分量 km/h
+  sp: new Float32Array(GRID_COLS * GRID_ROWS), // 风速 km/h
+  valid: new Uint8Array(GRID_COLS * GRID_ROWS), // 是否有足够近的有效站
+  maxDist: 0, built: false
+};
+/* 预计算站点在网格坐标中的位置（0..cols / 0..rows） */
+var gStations = [];
+function buildGStations(){
+  gStations = [];
+  for (var gi = 0; gi < stations.length; gi++){
+    var gs = stations[gi];
+    var gc = gridFromRef(gs.x, gs.y);
+    gStations.push({ gx: gc.gx, gy: gc.gy, u: gs.u, v: gs.v, ws: gs.ws, i: gi });
+  }
+}
+buildGStations();
+/* 网格坐标中的最大影响半径（度）：覆盖中国全境的站点密度，避免远处过硬
+   距离用网格单元单位，24 列约为经度跨度的 1/3，海岸/边界处柔和衰减 */
+var MAX_RADIUS_G = 26;
+/* 预计每个格点最多找 4 个站点；对 72×44=3168 格，全扫 2875 站约 9M 次比较，一次性 ~几十 ms。
+   为性能仍使用分桶加速。 */
+function buildGrid(){
+  if (grid.built) return;
+  var cols = GRID_COLS, rows = GRID_ROWS, n = cols * rows;
+  var cells = new Array(cols);
+  var cellW = Math.max(4, Math.round(cols / 8)); // 8 列一个桶
+  var cellH = Math.max(4, Math.round(rows / 6));
+  var bxN = Math.ceil(cols / cellW), byN = Math.ceil(rows / cellH);
+  var buckets = [];
+  for (var by = 0; by < byN; by++){
+    for (var bx = 0; bx < bxN; bx++){
+      buckets.push([]);
+    }
+  }
+  for (var s = 0; s < gStations.length; s++){
+    var g = gStations[s];
+    var bx0 = clamp(Math.floor(g.gx / cellW), 0, bxN - 1);
+    var by0 = clamp(Math.floor(g.gy / cellH), 0, byN - 1);
+    buckets[by0 * bxN + bx0].push(g);
+  }
+  function nearestFor(px, py){
+    // 收集附近桶内站点，取最近至多 4 个有效站
+    var best = [];
+    var bx = clamp(Math.floor(px / cellW), 0, bxN - 1);
+    var by = clamp(Math.floor(py / cellH), 0, byN - 1);
+    // 逐渐扩大搜索圈，最多 3 圈；圈外直接用全量兜底（避免稀疏地区无站）
+    for (var ring = 1; ring <= 3; ring++){
+      for (var ty = Math.max(0, by - ring); ty <= Math.min(byN - 1, by + ring); ty++){
+        for (var tx = Math.max(0, bx - ring); tx <= Math.min(bxN - 1, bx + ring); tx++){
+          if (ring > 1){ // 只取外圈新增，避免重复
+            if (tx > bx - ring && tx < bx + ring && ty > by - ring && ty < by + ring) continue;
+          }
+          var arr = buckets[ty * bxN + tx];
+          for (var k = 0; k < arr.length; k++){
+            var stn = arr[k];
+            var dx = stn.gx - px, dy = stn.gy - py, d2 = dx*dx + dy*dy;
+            if (d2 > MAX_RADIUS_G * MAX_RADIUS_G) continue;
+            if (best.length < 4){
+              best.push({ s: stn, d2: d2 });
+              if (best.length === 4) best.sort(function(a,b){ return a.d2 - b.d2; });
+            } else if (d2 < best[3].d2){
+              best[3] = { s: stn, d2: d2 };
+              best.sort(function(a,b){ return a.d2 - b.d2; });
+            }
+          }
+        }
+      }
+      if (best.length >= 2) break; // 有至少 2 个站就不再用更大圈
+    }
+    return best;
+  }
+  var us = grid.u, vs = grid.v, sp = grid.sp, vd = grid.valid;
+  // 切帧重建时清掉上一帧残留的速度/有效位，避免旧风向叠加到新风场
+  us.fill(0); vs.fill(0); sp.fill(0); vd.fill(0);
+  for (var y = 0; y < rows; y++){
+    for (var x = 0; x < cols; x++){
+      var idx = y * cols + x;
+      var nn = nearestFor(x, y);
+      if (!nn.length) continue;
+      var wsum = 0, uAcc = 0, vAcc = 0;
+      for (var q = 0; q < nn.length; q++){
+        var d2 = nn[q].d2;
+        // 权重 1/d²；站点重合时给极大权重
+        var w = d2 < 1e-6 ? 1e6 : 1 / d2;
+        wsum += w;
+        uAcc += nn[q].s.u * w;
+        vAcc += nn[q].s.v * w;
+      }
+      if (wsum <= 0) continue;
+      us[idx] = uAcc / wsum;
+      vs[idx] = vAcc / wsum;
+      sp[idx] = Math.sqrt(us[idx]*us[idx] + vs[idx]*vs[idx]);
+      vd[idx] = 1;
+    }
+  }
+  // 网格平滑 2 次（只对有效点做邻域均值，避免把无效区拉成有值）
+  for (var pass = 0; pass < 2; pass++){
+    var nu = new Float32Array(us), nv = new Float32Array(vs), nsp = new Float32Array(sp), nvd = new Uint8Array(vd);
+    for (var y2 = 1; y2 < rows - 1; y2++){
+      for (var x2 = 1; x2 < cols - 1; x2++){
+        var i2 = y2 * cols + x2;
+        if (!vd[i2]) continue;
+        var su = 0, sv = 0, sw = 0;
+        for (var dy2 = -1; dy2 <= 1; dy2++){
+          for (var dx2 = -1; dx2 <= 1; dx2++){
+            var j = (y2 + dy2) * cols + (x2 + dx2);
+            if (!vd[j]) continue;
+            // 中心权重 2，边角 1
+            var ww = (dx2 === 0 && dy2 === 0) ? 2 : 1;
+            su += us[j] * ww; sv += vs[j] * ww; sw += ww;
+          }
+        }
+        if (sw > 0){ nu[i2] = su / sw; nv[i2] = sv / sw; nsp[i2] = Math.sqrt(nu[i2]*nu[i2] + nv[i2]*nv[i2]); }
+      }
+    }
+    us = grid.u = nu; vs = grid.v = nv; sp = grid.sp = nsp; vd = grid.valid = nvd;
+  }
+  grid.built = true;
+  $('mapMetaTxt').textContent = cols + '×' + rows + ' 网格 · ' + stations.length + ' 站';
+}
+
+/* 切换时次/帧后清空派生缓存 */
+function resetDerived(){
+  grid.built = false;
+  maskCanvas = null; maskData = null;
+  baseCanvas = null; baseMode = '';
+  particles = [];
+  particlesDirty = true;
+  activeIdx = -1; hoverIdx = -1; pinned = false;
+}
+var particlesDirty = false;
+
+/* ================= 陆地遮罩（省界多边形填充） ================= */
+var maskCanvas = null, maskCtx = null, maskW = 0, maskH = 0;
+function buildMask(){
+  if (maskCanvas) return;
+  maskW = 360; maskH = Math.max(160, Math.round(360 * REF_H / REF_W));
+  maskCanvas = document.createElement('canvas');
+  maskCanvas.width = maskW; maskCanvas.height = maskH;
+  maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+  maskCtx.clearRect(0, 0, maskW, maskH);
+  maskCtx.fillStyle = '#ffffff';
+  var sx = maskW / REF_W, sy = maskH / REF_H;
+  var hasPoly = false;
+  for (var p = 0; p < DATA.provinces.length; p++){
+    var pr = DATA.provinces[p];
+    var prR = provRings(pr);
+    if (!prR.length) continue;
+    for (var r2 = 0; r2 < prR.length; r2++){
+      var ring = prR[r2];
+      if (!Array.isArray(ring) || ring.length < 3) continue;
+      maskCtx.beginPath();
+      for (var q2 = 0; q2 < ring.length; q2++){
+        var pt = ring[q2];
+        if (!pt || pt.length < 2) continue;
+        var mx = ptRefX(pt) * sx;
+        var my = ptRefY(pt) * sy;
+        if (q2 === 0) maskCtx.moveTo(mx, my); else maskCtx.lineTo(mx, my);
+      }
+      maskCtx.closePath();
+      maskCtx.fill();
+      hasPoly = true;
+    }
+  }
+  if (!hasPoly){ maskCtx.fillRect(0, 0, maskW, maskH); }
+}
+var maskData = null;
+function getMaskData(){
+  if (!maskData){
+    buildMask();
+    maskData = maskCtx.getImageData(0, 0, maskW, maskH).data;
+  }
+  return maskData;
+}
+/* 经纬网格坐标 → 是否在陆地内（用遮罩位图采样） */
+function isLandRef(rx, ry){
+  // 网格中心参考坐标（REF_W×REF_H）
+  var mx = Math.floor(rx / REF_W * maskW);
+  var my = Math.floor(ry / REF_H * maskH);
+  if (mx < 0 || my < 0 || mx >= maskW || my >= maskH) return false;
+  var d = getMaskData();
+  return d[(my * maskW + mx) * 4 + 3] > 40;
+}
+/* 网格坐标 (gx 0..cols-1, gy 0..rows-1) → 参考坐标 */
+function gridToRef(gx, gy){
+  return { x: gx / (GRID_COLS - 1) * REF_W, y: gy / (GRID_ROWS - 1) * REF_H };
+}
+/* 在网格坐标中双线性采样 u/v（返回去向分量 km/h） */
+function sampleGridU(gx, gy){
+  var x = clamp(gx, 0, GRID_COLS - 1), y = clamp(gy, 0, GRID_ROWS - 1);
+  var x0 = Math.floor(x), y0 = Math.floor(y);
+  var x1 = Math.min(GRID_COLS - 1, x0 + 1), y1 = Math.min(GRID_ROWS - 1, y0 + 1);
+  var fx = x - x0, fy = y - y0;
+  var i00 = y0 * GRID_COLS + x0, i10 = y0 * GRID_COLS + x1;
+  var i01 = y1 * GRID_COLS + x0, i11 = y1 * GRID_COLS + x1;
+  var wSum = 0, uAcc = 0, vAcc = 0;
+  function add(i, w){
+    if (!grid.valid[i]) return;
+    wSum += w; uAcc += grid.u[i] * w; vAcc += grid.v[i] * w;
+  }
+  add(i00, (1-fx)*(1-fy)); add(i10, fx*(1-fy)); add(i01, (1-fx)*fy); add(i11, fx*fy);
+  if (wSum <= 0) return { u:0, v:0, valid:false };
+  return { u:uAcc / wSum, v:vAcc / wSum, valid:true };
+}
+function sampleGridSp(gx, gy){
+  var s = sampleGridU(gx, gy);
+  return Math.sqrt(s.u*s.u + s.v*s.v);
+}
+
+/* ================= 预渲染底图（热力 + 省界 + 网格） ================= */
+var baseCanvas = null;
+var baseMode = '';
+function buildBaseCanvas(){
+  if (baseCanvas) return;
+  var scale = Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * 1.2;
+  var bw = Math.round(REF_W * scale), bh = Math.round(REF_H * scale);
+  baseCanvas = document.createElement('canvas');
+  baseCanvas.width = bw; baseCanvas.height = bh;
+  var bc = baseCanvas.getContext('2d');
+  bc.setTransform(scale, 0, 0, scale, 0, 0);
+
+  // 背景深色海洋（蓝海，和陆地拉开层次）
+  bc.fillStyle = '#0c2647';
+  bc.fillRect(0, 0, REF_W, REF_H);
+  var seaG = bc.createLinearGradient(0, 0, 0, REF_H);
+  seaG.addColorStop(0, '#0f2e54'); seaG.addColorStop(1, '#0a203e');
+  bc.fillStyle = seaG; bc.fillRect(0, 0, REF_W, REF_H);
+
+  // 海陆底图：陆地暗青灰 + 海岸线（Web Mercator，与站点/省份同一参考系）
+  if (typeof Path2D !== 'undefined' && WORLD_LAND.length){
+    var landP = new Path2D();
+    var hasGeo = !!(DATA.proj || !DATA.projected);
+    if (hasGeo){
+      for (var li = 0; li < WORLD_LAND.length; li++){
+        var lr = WORLD_LAND[li];
+        if (!lr || lr.length < 3) continue;
+        for (var lj = 0; lj < lr.length; lj++){
+          var lx = projX(lr[lj][0]), ly = projY(lr[lj][1]);
+          if (lj === 0) landP.moveTo(lx, ly); else landP.lineTo(lx, ly);
+        }
+        landP.closePath();
+      }
+      var lg = bc.createLinearGradient(0, 0, 0, REF_H);
+      lg.addColorStop(0, '#203b40'); lg.addColorStop(1, '#1b3338');
+      bc.fillStyle = lg;
+      bc.fill(landP);
+      bc.lineJoin = 'round'; bc.lineCap = 'round';
+      bc.strokeStyle = 'rgba(158,214,228,0.78)';
+      bc.lineWidth = 1.05;
+      bc.stroke(landP);
+    }
+  }
+
+  // 热力层：低分辨率离屏渲染后放大，柔和过渡
+  var heat = document.createElement('canvas');
+  var hw = 240, hh = Math.max(120, Math.round(240 * REF_H / REF_W));
+  heat.width = hw; heat.height = hh;
+  var hc = heat.getContext('2d');
+  var img = hc.createImageData(hw, hh);
+  var mask = getMaskData();
+  for (var py = 0; py < hh; py++){
+    for (var px = 0; px < hw; px++){
+      var rx = px / hw * REF_W, ry = py / hh * REF_H;
+      // 陆地掩码
+      var mx = Math.floor(px / hw * maskW), my = Math.floor(py / hh * maskH);
+      // 热力按站点插值覆盖全图（海陆底图在其下方，海面也有风场）
+      var idx = (py * hw + px) * 4;
+      var gx = (rx / REF_W) * (GRID_COLS - 1), gy = (ry / REF_H) * (GRID_ROWS - 1);
+      var s = sampleGridU(gx, gy);
+      if (!s.valid){ // 边缘无站点处透明
+        continue;
+      }
+      var sp = Math.sqrt(s.u*s.u + s.v*s.v);
+      var c = speedColorRgb(Math.min(sp, 90));
+      var alpha = sp < 1 ? 22 : Math.min(175, 34 + sp * 2.6);
+      img.data[idx] = c[0]; img.data[idx+1] = c[1]; img.data[idx+2] = c[2]; img.data[idx+3] = alpha;
+    }
+  }
+  hc.putImageData(img, 0, 0);
+  bc.imageSmoothingEnabled = true;
+  bc.globalAlpha = 0.78;
+  bc.drawImage(heat, 0, 0, REF_W, REF_H);
+  bc.globalAlpha = 1;
+
+  // 经度网格线
+  bc.lineWidth = 0.6;
+  bc.strokeStyle = 'rgba(143,163,196,0.10)';
+  var gLonSpan = geoRanges.maxLon - geoRanges.minLon;
+  var lonStep = gLonSpan > 60 ? 10 : (gLonSpan > 30 ? 5 : 2);
+  for (var lon = Math.ceil(geoRanges.minLon / lonStep) * lonStep; lon <= geoRanges.maxLon; lon += lonStep){
+    var gxLine = projX(lon);
+    bc.beginPath(); bc.moveTo(gxLine, 0); bc.lineTo(gxLine, REF_H); bc.stroke();
+  }
+  // 纬度网格线（Mercator 下按数值等距）
+  var latStep = gLonSpan > 60 ? 5 : 2;
+  for (var lat = Math.ceil(geoRanges.minLat / latStep) * latStep; lat <= geoRanges.maxLat; lat += latStep){
+    var gyLine = projY(lat);
+    bc.beginPath(); bc.moveTo(0, gyLine); bc.lineTo(REF_W, gyLine); bc.stroke();
+  }
+  // 网格线标签：仅在边缘，稀疏
+  bc.font = '500 7.5px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  bc.fillStyle = 'rgba(143,163,196,0.42)';
+  bc.textAlign = 'center'; bc.textBaseline = 'bottom';
+  for (var lon2 = Math.ceil(geoRanges.minLon / lonStep) * lonStep; lon2 <= geoRanges.maxLon; lon2 += lonStep){
+    var gxL2 = projX(lon2);
+    if (gxL2 < 14 || gxL2 > REF_W - 14) continue;
+    bc.fillText(lon2 + '°E', gxL2, REF_H - 3);
+  }
+  bc.textAlign = 'left'; bc.textBaseline = 'middle';
+  for (var lat2 = Math.ceil(geoRanges.minLat / latStep) * latStep; lat2 <= geoRanges.maxLat; lat2 += latStep){
+    var gyL2 = projY(lat2);
+    if (gyL2 < 10 || gyL2 > REF_H - 10) continue;
+    bc.fillText(lat2 + '°N', 4, gyL2);
+  }
+
+  // 省份填充（极淡）+ 省界
+  function ringPath(ring){
+    bc.beginPath();
+    var started = false;
+    for (var i = 0; i < ring.length; i++){
+      var pt = ring[i];
+      if (!pt || pt.length < 2) continue;
+      var x = ptRefX(pt), y = ptRefY(pt);
+      if (!started){ bc.moveTo(x, y); started = true; } else bc.lineTo(x, y);
+    }
+    if (started) bc.closePath();
+  }
+  bc.lineJoin = 'round'; bc.lineCap = 'round';
+  // 填充
+  for (var p = 0; p < DATA.provinces.length; p++){
+    var pr = DATA.provinces[p];
+    var prR = provRings(pr);
+    for (var rr = 0; rr < prR.length; rr++){
+      var ring = prR[rr];
+      if (!Array.isArray(ring) || ring.length < 3) continue;
+      ringPath(ring);
+      bc.fillStyle = 'rgba(20,38,64,0.20)';
+      bc.fill();
+    }
+  }
+  // 省界描边：深色打底 + 浅蓝主线，1px 左右
+  for (var p2 = 0; p2 < DATA.provinces.length; p2++){
+    var pr2 = DATA.provinces[p2];
+    var pr2R = provRings(pr2);
+    for (var rr2 = 0; rr2 < pr2R.length; rr2++){
+      var ring2 = pr2R[rr2];
+      if (!Array.isArray(ring2) || ring2.length < 3) continue;
+      ringPath(ring2);
+      bc.strokeStyle = 'rgba(4,10,20,0.55)'; bc.lineWidth = 2.0; bc.stroke();
+    }
+  }
+  for (var p3 = 0; p3 < DATA.provinces.length; p3++){
+    var pr3 = DATA.provinces[p3];
+    var pr3R = provRings(pr3);
+    for (var rr3 = 0; rr3 < pr3R.length; rr3++){
+      var ring3 = pr3R[rr3];
+      if (!Array.isArray(ring3) || ring3.length < 3) continue;
+      ringPath(ring3);
+      bc.strokeStyle = 'rgba(143,180,220,0.48)'; bc.lineWidth = 0.9; bc.stroke();
+    }
+  }
+  baseMode = 'ready';
+}
+
+/* ================= 粒子流线 ================= */
+var particles = [];
+var PARTICLE_COUNT = (window.innerWidth || 1024) < 700 ? 1000 : 1800;
+var trail = { cv: null, ctx: null, w: 0, h: 0, viewKey: '', staticDone: false, animFrame: -1 };
+var anim = {
+  playing: true, speed: 1, particles: true, heat: true, arrows: true,
+  raf: 0, lastT: 0, frame: 0, lastDt: 0.033
+};
+/* 每个粒子记录上一帧的屏幕坐标，线从上一帧真实位置连到当前位置；
+   缩放/平移/重置/切帧/重生成后 prevOK=false，避免跨视角错误连线。 */
+function invalidateParticlePrev(){
+  for (var i = 0; i < particles.length; i++) particles[i].prevOK = false;
+}
+function initParticles(){
+  particles = [];
+  var tries = 0;
+  while (particles.length < PARTICLE_COUNT && tries < PARTICLE_COUNT * 12){
+    tries++;
+    var gx = Math.random() * (GRID_COLS - 1);
+    var gy = Math.random() * (GRID_ROWS - 1);
+    var sp = sampleGridSp(gx, gy);
+    if (sp <= 0.01) continue;
+    particles.push({
+      gx: gx, gy: gy,
+      age: Math.random() * 80, maxAge: 40 + Math.random() * 90,
+      sx: 0, sy: 0, prevOK: false
+    });
+  }
+  if (trail && trail.ctx){
+    trail.ctx.setTransform(1,0,0,1,0,0);
+    trail.ctx.globalCompositeOperation = 'source-over';
+    trail.ctx.clearRect(0,0,trail.w,trail.h);
+    trail.viewKey = '';
+    trail.staticDone = false;
+    trail.animFrame = -1;
+  }
+}
+function spawnParticle(p){
+  var tries = 0;
+  while (tries < 24){
+    tries++;
+    var gx = Math.random() * (GRID_COLS - 1);
+    var gy = Math.random() * (GRID_ROWS - 1);
+    var sp = sampleGridSp(gx, gy);
+    if (sp <= 0.01) continue;
+    p.gx = gx; p.gy = gy;
+    p.age = 0; p.maxAge = 40 + Math.random() * 90;
+    p.prevOK = false;
+    return true;
+  }
+  p.age = 9999;
+  p.prevOK = false;
+  return false;
+}
+function particleAlive(p){
+  var s = sampleGridU(p.gx, p.gy);
+  return s.valid && Math.sqrt(s.u*s.u + s.v*s.v) > 0.01;
+}
+/* 粒子在网格坐标中前进；y 向下，v 向北为正 → 屏幕方向 dirY = -v。 */
+function stepParticle(p, dt, speedMul){
+  if (p.age > p.maxAge){ spawnParticle(p); return; }
+  var s = sampleGridU(p.gx, p.gy);
+  if (!s.valid){ spawnParticle(p); return; }
+  var sp = Math.sqrt(s.u*s.u + s.v*s.v);
+  if (sp <= 0.01){ spawnParticle(p); return; }
+  var dirX = s.u / sp, dirY = -s.v / sp;
+  // 视觉速度：km/h → 网格单位/秒。4.5..19.5 格/秒，强风更快但不瞬移
+  var gridPerSec = 4.5 + Math.min(30, sp) * 0.5;
+  // 单帧屏幕位移上限 ~16px：放大或 3× 时不会在相邻帧间拉出跨屏长直线
+  var cellPx = (REF_W / (GRID_COLS - 1)) * view.s;
+  var maxCells = cellPx > 0 ? 16 / cellPx : 1;
+  var k = Math.min(dt * speedMul * gridPerSec, Math.max(0.05, maxCells));
+  p.gx += dirX * k;
+  p.gy += dirY * k;
+  p.age += dt * 60 * speedMul;
+  if (p.gx < 0.5 || p.gx > GRID_COLS - 2.5 || p.gy < 0.5 || p.gy > GRID_ROWS - 2.5){ spawnParticle(p); return; }
+  if (!particleAlive(p)) spawnParticle(p);
+}
+
+/* ================= 绘制 ================= */
+var hoverIdx = -1, activeIdx = -1, pinned = false;
+var hoverTimer = null;
+var stationRef = [];
+function buildStationRef(){
+  stationRef = [];
+  for (var sri = 0; sri < stations.length; sri++){
+    stationRef.push({ x: stations[sri].x, y: stations[sri].y });
+  }
+}
+buildStationRef();
+function draw(){
+  if (!grid.built) buildGrid();
+  if (particlesDirty) { particlesDirty = false; initParticles(); }
+  if (!baseCanvas) buildBaseCanvas();
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, wrapW, wrapH);
+  ctx.fillStyle = '#0c2647';
+  ctx.fillRect(0, 0, wrapW, wrapH);
+
+  var t = TL();
+  var k = view.s / fit;
+
+  // 底图（热力 + 省界 + 经纬网）
+  ctx.save();
+  ctx.translate(t.ox, t.oy);
+  ctx.scale(view.s, view.s);
+  ctx.globalAlpha = anim.heat ? 1 : 0;
+  if (anim.heat) ctx.drawImage(baseCanvas, 0, 0, REF_W, REF_H);
+  ctx.restore();
+
+  // 未开热力时仍画省界描边（用轻量路径）
+  if (!anim.heat){
+    ctx.save();
+    ctx.translate(t.ox, t.oy); ctx.scale(view.s, view.s);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (var p = 0; p < DATA.provinces.length; p++){
+      var pr = DATA.provinces[p];
+      var prR = provRings(pr);
+      for (var rr = 0; rr < prR.length; rr++){
+        var ring = prR[rr];
+        if (!Array.isArray(ring) || ring.length < 3) continue;
+        ctx.beginPath();
+        var started = false;
+        for (var i = 0; i < ring.length; i++){
+          var pt = ring[i];
+          if (!pt || pt.length < 2) continue;
+          var x = ptRefX(pt), y = ptRefY(pt);
+          if (!started){ ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+        if (started) ctx.closePath();
+        ctx.strokeStyle = 'rgba(143,180,220,0.55)';
+        ctx.lineWidth = 1.0 / view.s; ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 粒子流线（earth.nullschool 风格）：离屏 trail 累积细线，逐帧淡出；
+  // 每帧仅把“上一帧屏幕位置 → 当前屏幕位置”的短线段画上去，主画布重绘底图后叠加。
+  if (anim.particles && vectorStations.length){
+    // trail 用 2× 封顶的像素比：高 DPI 手机上 destination-out 全屏填充更省，观感几乎无差
+    var trailDpr = Math.min(dpr, 2);
+    if (!trail.cv || trail.w !== Math.round(wrapW * trailDpr) || trail.h !== Math.round(wrapH * trailDpr)){
+      trail.cv = document.createElement('canvas');
+      trail.w = Math.round(wrapW * trailDpr);
+      trail.h = Math.round(wrapH * trailDpr);
+      trail.cv.width = trail.w;
+      trail.cv.height = trail.h;
+      trail.ctx = trail.cv.getContext('2d');
+      trail.viewKey = '';
+      trail.staticDone = false;
+      trail.animFrame = -1;
+    }
+    var tc = trail.ctx;
+    // 视角变化（缩放/平移/重置/切帧）→ 清空 trail 并丢弃各粒子上一帧坐标
+    var viewKey = (t.ox).toFixed(2) + ',' + (t.oy).toFixed(2) + ',' + view.s.toFixed(6);
+    if (trail.viewKey !== viewKey){
+      trail.viewKey = viewKey;
+      tc.setTransform(1,0,0,1,0,0);
+      tc.globalCompositeOperation = 'source-over';
+      tc.clearRect(0, 0, trail.w, trail.h);
+      trail.staticDone = false;
+      trail.animFrame = -1;
+      // 视角变化后丢弃旧屏幕坐标，避免用错位坐标连线（粒子位置保持，不重生成）
+      invalidateParticlePrev();
+    }
+    // 同一动画帧内的额外重绘（悬停/拖拽触发）不再重复淡出与叠加，避免线变粗或闪断
+    var freshFrame = anim.playing ? (trail.animFrame !== anim.frame) : !trail.staticDone;
+    // 淡出旧拖尾：按真实帧间隔做指数衰减，低帧率时线尾寿命一致；暂停时保留当前画面
+    if (anim.playing && freshFrame){
+      var fadeDt = Math.min(0.08, Math.max(0.001, anim.lastDt || 0.033));
+      var fade = clamp(1 - Math.exp(-fadeDt / 0.30), 0.05, 0.42);
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.globalCompositeOperation = 'destination-out';
+      tc.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')';
+      tc.fillRect(0, 0, trail.w, trail.h);
+      tc.globalCompositeOperation = 'source-over';
+    }
+    tc.setTransform(trailDpr, 0, 0, trailDpr, 0, 0);
+
+    var refPerGX = REF_W / (GRID_COLS - 1);
+    var refPerGY = REF_H / (GRID_ROWS - 1);
+    tc.lineCap = 'round';
+    tc.lineJoin = 'round';
+    var lineW = clamp(0.75 + 0.14 * Math.log(1 + view.s / fit), 0.75, 1.25);
+    tc.lineWidth = lineW;
+    // 暂停时只在视角变化后的首帧补画一次短线段；之后的重绘（tooltip/悬停/拖拽）直接复用积累好的 trail
+    var drawSegs = freshFrame;
+    for (var pi = 0; drawSegs && pi < particles.length; pi++){
+      var pp = particles[pi];
+      var rx = pp.gx * refPerGX, ry = pp.gy * refPerGY;
+      var sx = t.ox + rx * view.s, sy = t.oy + ry * view.s;
+      // 屏幕外不可见就跳过（仍在步进，保证重新进入画面时连续）
+      var inView = sx > -40 && sx < wrapW + 40 && sy > -40 && sy < wrapH + 40;
+      if (inView){
+        var s0 = sampleGridU(pp.gx, pp.gy);
+        if (s0.valid){
+          var sp0 = Math.sqrt(s0.u*s0.u + s0.v*s0.v);
+          if (sp0 > 0.01){
+            var c = speedColorRgb(Math.min(sp0, 90));
+            // 颜色按风速，透明度随风速略增，低速更淡，避免糊成一片
+            var alpha = clamp(0.10 + sp0 / 260, 0.10, 0.40);
+            tc.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha.toFixed(3) + ')';
+            var ddx = sx - pp.sx, ddy = sy - pp.sy;
+            if (pp.prevOK && (ddx*ddx + ddy*ddy) > 0.0004){
+              tc.beginPath();
+              tc.moveTo(pp.sx, pp.sy);
+              tc.lineTo(sx, sy);
+              tc.stroke();
+            } else if (!pp.prevOK) {
+              // 刚重生/刚切换视角：给一个与运动方向一致的极短线段，第一帧不闪点
+              var vx = s0.u / sp0, vy = -s0.v / sp0;
+              var sl = Math.max(0.6, 1.2 * Math.sqrt(view.s / fit));
+              tc.beginPath();
+              tc.moveTo(sx - vx * sl, sy - vy * sl);
+              tc.lineTo(sx, sy);
+              tc.stroke();
+            }
+          }
+        }
+      }
+      pp.sx = sx; pp.sy = sy; pp.prevOK = true;
+    }
+    if (freshFrame){
+      trail.animFrame = anim.frame;
+      trail.staticDone = true;
+    }
+    ctx.save();
+    // 主画布的 DPR 与 trail 的 DPR 可能不同（trail 封顶 2×），按比例缩放贴图
+    var backScale = dpr / trailDpr;
+    ctx.setTransform(backScale, 0, 0, backScale, 0, 0);
+    // screen 混合让深蓝底上的风线更接近 earth.nullschool 的通透感
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(trail.cv, 0, 0);
+    ctx.restore();
+  }
+
+  // 稀疏风向箭头
+  if (anim.arrows){
+    ctx.save();
+    // 在屏幕坐标绘制固定间距的箭头，避免缩放后过密
+    var arrowStep = 46; // 屏幕像素
+    var arrowSize = 6.5;
+    ctx.lineCap = 'round';
+    for (var py = arrowStep * 0.6; py < wrapH; py += arrowStep){
+      for (var px = arrowStep * 0.6; px < wrapW; px += arrowStep){
+        // 屏幕 → 参考坐标
+        var rx = (px - t.ox) / view.s, ry = (py - t.oy) / view.s;
+        if (rx < 0 || rx > REF_W || ry < 0 || ry > REF_H) continue;
+        var gx = rx / REF_W * (GRID_COLS - 1), gy = ry / REF_H * (GRID_ROWS - 1);
+        var s = sampleGridU(gx, gy);
+        if (!s.valid) continue;
+        var sp = Math.sqrt(s.u*s.u + s.v*s.v);
+        if (sp < 0.4) continue;
+        var mag = sp;
+        var ux = s.u / mag, uy = -s.v / mag; // 屏幕 y 向下
+        if (!vectorStations.length){ ux = 0.94; uy = -0.34; }
+        var len = arrowSize * (0.72 + Math.min(1, sp / 55) * 0.55);
+        var ax = px, ay = py;
+        var bx = px + ux * len, by = py + uy * len;
+        var c = speedColorRgb(Math.min(sp, 90));
+        var alpha = 0.38 + Math.min(0.4, sp / 120);
+        ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+        ctx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+        ctx.lineWidth = 1.25;
+        // 箭杆（略短）
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + ux * len * 0.62, ay + uy * len * 0.62); ctx.stroke();
+        // 箭头三角形
+        var hx = bx, hy = by;
+        var px1 = -uy, py1 = ux;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx - ux * 4.2 + px1 * 2.4, hy - uy * 4.2 + py1 * 2.4);
+        ctx.lineTo(hx - ux * 4.2 - px1 * 2.4, hy - uy * 4.2 - py1 * 2.4);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 当前选中站点高亮
+  var hi = activeIdx >= 0 ? activeIdx : -1;
+  if (hi >= 0){
+    var href = stationRef[hi];
+    var hx2 = t.ox + href.x * view.s, hy2 = t.oy + href.y * view.s;
+    var pulse = 1 + 0.35 * Math.sin(anim.frame * 0.12);
+    ctx.beginPath(); ctx.arc(hx2, hy2, 9 * pulse, 0, TAU);
+    ctx.strokeStyle = 'rgba(90,200,250,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx2, hy2, 5, 0, TAU);
+    ctx.fillStyle = '#101a2c'; ctx.fill();
+    ctx.beginPath(); ctx.arc(hx2, hy2, 3.4, 0, TAU);
+    ctx.fillStyle = '#8adaff'; ctx.fill();
+  }
+}
+
+/* ================= tooltip ================= */
+function fmtDir(deg){
+  var names = ['北','北东北','东北','东东北','东','东东南','东南','南东南','南','南西南','西南','西西南','西','西西北','西北','北西北'];
+  var idx = Math.round(((deg % 360) + 360) % 360 / 22.5) % 16;
+  return names[idx];
+}
+function showTip(idx, mx, my){
+  if (idx < 0 || idx >= stations.length) return;
+  activeIdx = idx;
+  var st = stations[idx];
+  var html = '';
+  var place = st.name ? (esc(st.name) + '<span>' + esc([st.prov, st.city].filter(function(v){ return v && v !== st.name; }).join(' · ')) + '</span>') : '';
+  if (place) html += '<div class="place">' + place + '</div>';
+  html += '<div class="hd"><span class="nm">' + (st.name ? esc(st.city || st.prov || '风场站点') : '风场站点') + '</span><span class="tag">' + (pinned ? '已固定' : '悬停') + '</span></div>';
+  html += '<div class="main"><span class="v" style="color:' + speedColor(st.ws) + '">' + fmt(st.ws, 1) + '</span><span class="u">km/h</span></div>';
+  var dirTxt = (st.dirRaw == null || st.dirRaw === '') ? '--' : String(st.dirRaw);
+  html += '<div class="meta"><span class="swatch" style="background:' + speedColor(st.ws) + '"></span><span>风向 <b>' + esc(dirTxt) + '</b></span>' + (st.dirDeg !== null ? '<span>·</span><span>去向 <b>' + esc(fmtDir(st.dirDeg + 180)) + '</b></span>' : '') + '</div>';
+  var geoLine = '';
+  if (!DATA.projected) geoLine = '<span>经度 <b>' + fmt(st.lon, 2) + '°E</b></span><span>纬度 <b>' + fmt(st.lat, 2) + '°N</b></span>';
+  var extra = '';
+  if (st.t !== null) extra += '<span>气温 <b>' + fmt(st.t, 1) + '°</b></span><span>湿度 <b>' + (st.rh === null ? '--' : fmt(st.rh, 0) + '%') + '</b></span>';
+  if (st.weather) extra += '<span>天气 <b>' + esc(st.weather) + '</b></span>';
+  html += '<div class="meta">' + geoLine + extra + '<span>等级 <b>' + speedBandName(st.ws) + '</b></span></div>';
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  var tw = tip.offsetWidth, th = tip.offsetHeight;
+  var x = mx + 16, y = my - th - 14;
+  if (x + tw > wrapW - 8) x = mx - tw - 16;
+  if (x < 8) x = 8;
+  if (y < 8) y = my + 18;
+  if (y + th > wrapH - 8) y = wrapH - th - 8;
+  tip.style.left = Math.round(x) + 'px'; tip.style.top = Math.round(y) + 'px';
+  scheduleDraw();
+}
+function hideTip(){
+  clearTimeout(hoverTimer);
+  activeIdx = -1; hoverIdx = -1; pinned = false;
+  tip.style.display = 'none';
+  scheduleDraw();
+}
+
+/* ================= 命中检测 ================= */
+function pick(mx, my){
+  var t = TL();
+  var thr2 = 22 * 22;
+  var best = -1, bd = thr2;
+  for (var i = 0; i < stations.length; i++){
+    var ref = stationRef[i];
+    var dx = t.ox + ref.x * view.s - mx;
+    var dy = t.oy + ref.y * view.s - my;
+    var d2 = dx*dx + dy*dy;
+    if (d2 < bd){ bd = d2; best = i; }
+  }
+  return best;
+}
+
+/* ================= 交互（缩放、平移、双指、双击） ================= */
+var pointers = {};
+var drag = { active: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0, pointerId: null };
+var pinch = { active: false, dist0: 0, s0: 1, cx: 0, cy: 0 };
+function localPos(e){
+  var r = cv.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+cv.addEventListener('pointerdown', function(e){
+  cv.setPointerCapture(e.pointerId);
+  pointers[e.pointerId] = localPos(e);
+  var ids = Object.keys(pointers);
+  if (ids.length === 1){
+    var p = pointers[e.pointerId];
+    drag.active = true; drag.moved = false; drag.pointerId = e.pointerId;
+    drag.startX = p.x; drag.startY = p.y; drag.lastX = p.x; drag.lastY = p.y;
+    cv.classList.add('drag');
+  } else if (ids.length === 2){
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    pinch.active = true;
+    pinch.dist0 = Math.hypot(a.x - b.x, a.y - b.y);
+    pinch.s0 = view.s;
+    pinch.cx = (a.x + b.x) / 2; pinch.cy = (a.y + b.y) / 2;
+    drag.active = false; drag.moved = true;
+  }
+});
+cv.addEventListener('pointermove', function(e){
+  if (!pointers[e.pointerId]){
+    // 悬停
+    var lp = localPos(e);
+    var idx = pick(lp.x, lp.y);
+    if (idx !== hoverIdx){
+      hoverIdx = idx;
+      if (idx >= 0){
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(function(){
+          if (!pinned && hoverIdx >= 0) showTip(hoverIdx, lp.x, lp.y);
+        }, 60);
+        cv.style.cursor = 'pointer';
+      } else if (!pinned){
+        if (!drag.active){ hideTip(); cv.style.cursor = 'grab'; }
+      }
+    } else if (idx >= 0 && !pinned && tip.style.display === 'block'){
+      // 跟随鼠标更新位置
+      var tw = tip.offsetWidth, th = tip.offsetHeight;
+      var x = lp.x + 16, y = lp.y - th - 14;
+      if (x + tw > wrapW - 8) x = lp.x - tw - 16;
+      if (x < 8) x = 8;
+      if (y < 8) y = lp.y + 18;
+      if (y + th > wrapH - 8) y = wrapH - th - 8;
+      tip.style.left = Math.round(x) + 'px'; tip.style.top = Math.round(y) + 'px';
+    }
+    return;
+  }
+  pointers[e.pointerId] = localPos(e);
+  var ids = Object.keys(pointers);
+  if (ids.length >= 2 && pinch.active){
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch.dist0 > 1 && dist > 1){
+      var k = dist / pinch.dist0;
+      var targetS = clamp(pinch.s0 * k, fit * 0.55, fit * 16);
+      var ratio = targetS / view.s;
+      var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      zoomAt(cx, cy, ratio);
+    }
+    return;
+  }
+  if (drag.active && e.pointerId === drag.pointerId){
+    var p = pointers[e.pointerId];
+    var dx = p.x - drag.lastX, dy = p.y - drag.lastY;
+    if (Math.abs(p.x - drag.startX) + Math.abs(p.y - drag.startY) > 3) drag.moved = true;
+    view.vx += dx; view.vy += dy;
+    drag.lastX = p.x; drag.lastY = p.y;
+    clampView();
+    scheduleDraw();
+  }
+});
+function endPointer(e){
+  delete pointers[e.pointerId];
+  if (drag.pointerId === e.pointerId){ drag.active = false; cv.classList.remove('drag'); }
+  var ids = Object.keys(pointers);
+  if (ids.length < 2) pinch.active = false;
+  if (ids.length === 0){
+    cv.classList.remove('drag');
+    if (!drag.moved && e.type === 'pointerup'){
+      var lp = localPos(e);
+      var idx = pick(lp.x, lp.y);
+      if (idx >= 0){ pinned = true; showTip(idx, lp.x, lp.y); }
+      else if (pinned){ hideTip(); }
+    }
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', function(e){
+  if (!drag.active && !pinned){ hoverIdx = -1; hideTip(); }
+});
+cv.addEventListener('wheel', function(e){
+  e.preventDefault();
+  var lp = localPos(e);
+  var delta = e.deltaY;
+  var k = Math.pow(1.0018, -delta);
+  zoomAt(lp.x, lp.y, k);
+}, { passive: false });
+cv.addEventListener('dblclick', function(e){
+  e.preventDefault();
+  resetView();
+});
+window.addEventListener('keydown', function(e){
+  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if (e.key === 'r' || e.key === 'R'){ resetView(); }
+  else if (e.key === '+' || e.key === '='){ zoomCenter(1.25); }
+  else if (e.key === '-' || e.key === '_'){ zoomCenter(0.8); }
+  else if (e.key === 'f' || e.key === 'F'){ resetView(); }
+});
+
+/* ================= 工具栏按钮 ================= */
+$('zoomIn').addEventListener('click', function(){ zoomCenter(1.25); });
+$('zoomOut').addEventListener('click', function(){ zoomCenter(0.8); });
+$('fitBtn').addEventListener('click', resetView);
+$('resetBtn').addEventListener('click', resetView);
+
+/* ================= 动画循环 ================= */
+var drawQueued = false;
+function scheduleDraw(){
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(function(){
+    drawQueued = false;
+    draw();
+  });
+}
+function setPlayUI(){
+  var btn = $('playBtn'), txt = $('playTxt'), icon = $('playIcon');
+  if (anim.playing){
+    btn.classList.add('primary'); btn.setAttribute('aria-pressed', 'true'); txt.textContent = '运行中';
+    icon.innerHTML = '<rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/>';
+    $('livePill').classList.remove('off'); $('liveText').textContent = '动画运行中 · ' + anim.speed + '×';
+  } else {
+    btn.classList.remove('primary'); btn.setAttribute('aria-pressed', 'false'); txt.textContent = '已暂停';
+    icon.innerHTML = '<path d="M4 2.2v11.6a.6.6 0 0 0 .92.5l9.1-5.8a.6.6 0 0 0 0-1L4.92 1.7A.6.6 0 0 0 4 2.2z"/>';
+    $('livePill').classList.add('off'); $('liveText').textContent = '静态流线 · ' + anim.speed + '×';
+  }
+}
+function togglePlay(){ anim.playing = !anim.playing; setPlayUI(); if (anim.playing) startAnim(); else stopAnim(); }
+function startAnim(){
+  if (anim.raf) return;
+  anim.lastT = performance.now();
+  anim.raf = requestAnimationFrame(tick);
+}
+function stopAnim(){
+  if (anim.raf){ cancelAnimationFrame(anim.raf); anim.raf = 0; }
+  scheduleDraw();
+}
+var _tickSkip = 0;
+function tick(now){
+  anim.raf = 0;
+  if (!anim.playing) return;
+  var elapsed = now - anim.lastT;
+  // 约 30fps 上限：移动端省电，流线观感影响很小
+  if (elapsed < 27){ anim.raf = requestAnimationFrame(tick); return; }
+  var dt = Math.min(0.05, Math.max(0.001, elapsed / 1000));
+  anim.lastT = now;
+  anim.lastDt = dt;
+  anim.frame++;
+  if (anim.particles){
+    // 高速档只拆子步，不重复乘速度，避免 2×/3× 实际变成 4×/6×
+    var steps = anim.speed > 1.5 ? 2 : 1;
+    var sub = dt / steps;
+    for (var s = 0; s < steps; s++){
+      for (var i = 0; i < particles.length; i++) stepParticle(particles[i], sub, anim.speed);
+    }
+  }
+  draw();
+  anim.raf = requestAnimationFrame(tick);
+}
+$('playBtn').addEventListener('click', togglePlay);
+$('resetBtn').addEventListener('click', resetView);
+(function(){
+  var seg = $('speedSeg');
+  seg.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-speed]');
+    if (!btn) return;
+    anim.speed = Number(btn.getAttribute('data-speed')) || 1;
+    anim.lastT = performance.now();
+    var all = seg.querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === btn);
+    setPlayUI();
+  });
+})();
+function toggleLayer(btnId, key){
+  var btn = $(btnId);
+  btn.addEventListener('click', function(){
+    anim[key] = !anim[key];
+    btn.classList.toggle('on', anim[key]);
+    btn.setAttribute('aria-pressed', anim[key] ? 'true' : 'false');
+    if (key === 'particles'){
+      // 关闭期间粒子位置不更新，重新打开时清掉旧轨迹，避免跨屏错误连线
+      clearTrail();
+      trail.staticDone = false;
+      if (anim.particles && anim.playing) startAnim(); else if (!anim.playing) scheduleDraw();
+    } else {
+      scheduleDraw();
+    }
+  });
+}
+toggleLayer('particleToggle', 'particles');
+toggleLayer('heatToggle', 'heat');
+toggleLayer('arrowToggle', 'arrows');
+if (!vectorStations.length){
+  var pb = $('particleToggle');
+  if (pb){ pb.classList.remove('on'); pb.disabled = true; pb.setAttribute('aria-pressed', 'false'); pb.textContent = '粒子(无风向)'; pb.style.opacity = '.45'; }
+  anim.particles = false;
+}
+
+/* ================= 图例 & 统计渲染 ================= */
+function renderLegend(){
+  var stops = SPEED_STOPS;
+  var lo = stops[0][0], hi = stops[stops.length - 1][0];
+  var segs = [];
+  for (var i = 0; i < stops.length; i++){
+    var p = (i / (stops.length - 1) * 100).toFixed(2) + '%';
+    segs.push(stops[i][1] + ' ' + p);
+  }
+  $('band').style.background = 'linear-gradient(90deg,' + segs.join(',') + ')';
+  var labels = '';
+  for (var j = 0; j < stops.length; j++){
+    labels += '<span>' + stops[j][0] + (j === stops.length - 1 ? '+' : '') + '</span>';
+  }
+  $('bandLabels').innerHTML = labels;
+  var n = stations.length;
+  $('legendNote').innerHTML =
+    '颜色按站点风速分级显示，蓝至红对应 0 → 90+ km/h。' +
+    (vectorStations.length
+      ? '流线方向为风的行进去向（已由气象来向取反），格点风速由最近至多 4 个有效站 IDW 反距离平方加权插值，并做 2 次网格平滑。'
+      : '当前数据缺少可解析的风向，风场按风速着色的同向箭头近似显示（有效 ' + n + ' 站）。') +
+    ' 有效站点 ' + n + ' / ' + activeCounties().length + '，缺少风速的站点已跳过。';
+}
+function renderStats(){
+  $('stAvg').textContent = fmt(statAvg, 1);
+  $('stValid').textContent = String(validCount);
+  $('stMaxName').textContent = stationPlaceName(statMax);
+  $('stMaxVal').textContent = fmt(statMax.ws, 1);
+  var total = validCount || 1;
+  var parts = [];
+  var bands = ['微风','和风','强风','大风','极强风'];
+  for (var i = 0; i < bands.length; i++){
+    var c = statByBand[bands[i]] || 0;
+    if (c > 0) parts.push(bands[i] + ' ' + c + ' 站（' + Math.round(c / total * 100) + '%）');
+  }
+  $('stDist').textContent = parts.join(' · ') || '—';
+  $('statsNote').textContent = '实时计算 · 有效 ' + validCount + ' / ' + activeCounties().length;
+  var bm = DATA.meta || {};
+  $('sourceText').textContent = (bm.source || '天气 Atlas') + (bm.generated ? ' · 生成于 ' + bm.generated : '');
+}
+function stationPlaceName(st){
+  if (!st) return '—';
+  if (st.name) return st.name + (st.prov && st.prov !== st.name ? ' · ' + st.prov : '');
+  return '—';
+}
+function renderHeader(){
+  var m = activeMeta() || {};
+  var base = DATA.meta || {};
+  var title = base.title || m.title || '风场图';
+  $('titleText').textContent = title;
+  document.title = '天气 Atlas · ' + title;
+  var bits = [];
+  var upd = m.updated || base.updated;
+  if (upd) bits.push('数据时间 ' + upd);
+  bits.push('区县数 ' + activeCounties().length);
+  if (base.source) bits.push(base.source);
+  if (base.generated) bits.push('生成 ' + base.generated);
+  $('subtitle').innerHTML = bits.map(esc).join('<span class="dot">·</span>');
+  $('mapMetaTxt').textContent = GRID_COLS + '×' + GRID_ROWS + ' 网格 · ' + stations.length + ' 站';
+}
+
+/* ================= 尺寸适配 ================= */
+function resize(){
+  var rect = stage.getBoundingClientRect();
+  wrapW = Math.max(200, Math.round(rect.width));
+  wrapH = Math.max(160, Math.round(rect.height));
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = Math.round(wrapW * dpr);
+  cv.height = Math.round(wrapH * dpr);
+  cv.style.width = wrapW + 'px';
+  cv.style.height = wrapH + 'px';
+  // 尺寸/DPR 变化后 trail 画布尺寸不再匹配，由 draw 重建；这里先清空旧内容
+  clearTrail();
+  trail.cv = null; trail.ctx = null; trail.w = 0; trail.h = 0; trail.viewKey = ''; trail.staticDone = false;
+  if (!view.init) resetView();
+  else {
+    fit = Math.min(wrapW / REF_W, wrapH / REF_H) * 0.92;
+    view.s = clamp(view.s, fit * 0.55, fit * 16);
+    clampView(); draw();
+  }
+}
+var resizeTimer = null;
+window.addEventListener('resize', function(){
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function(){ resize(); initParticles(); scheduleDraw(); }, 120);
+});
+if (window.ResizeObserver){
+  new ResizeObserver(function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){ resize(); }, 100);
+  }).observe(stage);
+}
+
+/* ================= 启动 ================= */
+(function(){
+  var tb = $('timeBar');
+  if (tb) tb.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-i]');
+    if (!b) return;
+    selectFrame(+b.getAttribute('data-i'));
+  });
+})();
+computeStats();
+renderTimeBar();
+renderHeader();
+renderLegend();
+renderStats();
+buildGrid();
+buildMask();
+buildBaseCanvas();
+resize();
+initParticles();
+setPlayUI();
+draw();
+if (anim.playing && vectorStations.length) startAnim();
+
+/* 暴露调试钩子（不参与业务） */
+window.__WA_WIND__ = {
+  data: DATA, stations: stations, grid: grid,
+  sample: function(lon, lat){
+    var gc = gridFromRef(projX(lon), projY(lat));
+    return sampleGridU(gc.gx, gc.gy);
+  },
+  reset: resetView
+};
+})();
+</script>
+</body>
+</html>
