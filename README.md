@@ -16,7 +16,7 @@
 
 ## 在线预览（无需安装，点开就看）
 
-App 支持一键导出**完全自包含的离线 HTML**（图片转 base64 内嵌，零外部脚本与样式依赖）。下面这些是真实导出的演示页，已开启 GitHub Pages 在线预览：
+App 支持一键导出**完全自包含的离线 HTML**（图片转 base64 内嵌，零外部脚本与样式依赖）。下面这些是真实导出的演示页，已开启 GitHub Pages 在线预览，也可直接进入 **演示导航首页**：<https://xqe-bkflda.github.io/weatheratlas/>
 
 | 演示页 | 在线打开 | 能玩什么 |
 |---|---|---|
@@ -31,8 +31,8 @@ App 支持一键导出**完全自包含的离线 HTML**（图片转 base64 内�
 
 ## 下载安装
 
-- **最新 APK（v4.1.1）**：前往 [Releases 页面](https://github.com/xqe-bkflda/weatheratlas/releases) 下载 `天气图鉴-V4.1.1.apk`，覆盖安装即可。
-- **多天云图原始帧素材包**：Releases 中的 `云图258张.zip`（共 258 张国家气象网卫星云图原图，每 15 分钟一张，文件名 `YYYY-MM-DD-HHmm.png`），方便离线整理或做二次创作。
+- **最新 APK（v4.1.1）**：前往 [Releases 页面](https://github.com/xqe-bkflda/weatheratlas/releases) 下载 `WeatherAtlas-V4.1.1.apk`，覆盖安装即可。
+- **多天云图原始帧素材包**：Releases 中的 `cloud-frames-258.zip`（文件名对应「云图258张.zip」）（共 258 张国家气象网卫星云图原图，每 15 分钟一张，文件名 `YYYY-MM-DD-HHmm.png`），方便离线整理或做二次创作。
 - **系统要求**：Android 8.0（API 26）及以上。
 
 ## 功能亮点
